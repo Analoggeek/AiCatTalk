@@ -125,14 +125,16 @@ class IntentClassifier @Inject constructor() {
     }
 
     private fun score(rule: Rule, normalizedText: String, language: SupportedLanguage): Float =
+        // sumOf only has Int and Double accumulators; a Float lambda is ambiguous.
+        // Sum in Double and narrow once, which is also what we want numerically.
         rule.keywords.sumOf { keyword ->
-            if (!normalizedText.contains(keyword.text)) 0f
+            if (!normalizedText.contains(keyword.text)) 0.0
             else {
                 val langBoost = if (language in keyword.languages) 1.0f else 0.85f
                 // Longer phrases are more specific, and CJK/Arabic words are tokenized
                 // differently so use character length as a mild tiebreaker.
                 val specificity = 1f + (keyword.text.length.coerceAtMost(14) / 40f)
-                keyword.weight * langBoost * specificity
+                (keyword.weight * langBoost * specificity).toDouble()
             }
         }.toFloat()
 

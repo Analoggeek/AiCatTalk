@@ -25,6 +25,9 @@ dependencies {
     api(libs.androidx.compose.material3)
     api(libs.androidx.compose.material.icons.extended)
     api(libs.androidx.compose.animation)
+    // Theme.kt uses WindowCompat from androidx.core; declared here rather than
+    // leaning on a transitive copy from another module.
+    api(libs.androidx.core.ktx)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit4)

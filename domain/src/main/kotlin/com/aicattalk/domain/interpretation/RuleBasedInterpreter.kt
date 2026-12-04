@@ -192,6 +192,7 @@ class RuleBasedInterpreter @Inject constructor() {
                 language,
                 "Record again in a quiet room, close to your cat, for 2–5 seconds.",
                 "कृपया शांत कमरे में, अपनी बिल्ली के पास, 2–5 सेकंड का फिर से रिकॉर्ड करें।",
+                "Shaant kamre mein, billi ke paas, 2–5 second ka phir se record karein.",
                 "Graba otra vez en una habitación tranquila, cerca de tu gato, durante 2–5 segundos.",
                 "Enregistrez à nouveau dans une pièce calme, près de votre chat, pendant 2 à 5 secondes.",
                 "Nimm erneut auf: leiser Raum, nah bei deiner Katze, 2–5 Sekunden.",

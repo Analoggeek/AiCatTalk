@@ -660,7 +660,14 @@ def main() -> int:
                 i += 1
             return starts, len(text)
 
-        for m in re.finditer(r"tr\(\s*lang,", interp):
+        # Match ANY tr(...) call, not just `tr(lang,`: a call written as
+        # `tr(\n  language,` silently skipped the arity check entirely, which is
+        # exactly how the "No value passed for parameter 'ar'" error shipped.
+        for m in re.finditer(r"\btr\(", interp):
+            # Skip the declaration itself (`private fun tr(`) - it has 9 named
+            # parameters, not 9 call-site translations.
+            if re.search(r"fun\s+$", interp[: m.start()]):
+                continue
             starts, close = _split_call(interp, interp.index("(", m.start()))
             if len(starts) != 10:
                 errors.append(
@@ -674,7 +681,11 @@ def main() -> int:
             ]
             en, hi, hinglish = args[1], args[2], args[3]
             if not (en.strip() and hi.strip() and hinglish.strip()):
-                errors.append(f"RuleBasedInterpreter.kt: empty translation for `{en[:40]}`")
+                line_no = interp[: m.start()].count("\n") + 1
+                errors.append(
+                    f"RuleBasedInterpreter.kt:{line_no}: tr(...) argument is empty "
+                    f"(en=`{en[:30]}` hi=`{hi[:20]}` hinglish=`{hinglish[:20]}`) - "
+                    f"a missing argument is a 'No value passed for parameter' build error")
                 continue
             if any("\u0900" <= ch <= "\u097F" for ch in hinglish):
                 errors.append(
@@ -699,6 +710,9 @@ def main() -> int:
     # follow the version-catalogue alias rather than the Maven coordinate.
     EXTERNAL_PACKAGES = {
         "androidx.work": "work",
+        "androidx.core.view": "androidx.core",
+        "androidx.core.app": "androidx.core",
+        "androidx.core.content": "androidx.core",
         "androidx.hilt.work": "androidx.hilt.work",
         "androidx.room": "androidx.room",
         "androidx.media3": "androidx.media3",
