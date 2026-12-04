@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Cat Talk AI</string>
+    <string name="app_tagline">Understand each other</string>
+    <string name="mic_rationale_title">Cat Talk AI needs your microphone</string>
+    <string name="mic_rationale_body">The microphone is used to hear your voice and your cat\'s vocalisations. Audio is processed on this device unless you explicitly allow cloud AI, and recordings are only saved when you turn that on.</string>
+    <string name="allow_microphone">Allow microphone</string>
+    <string name="not_now">Not now</string>
+    <string name="recording_indicator">Recording — tap stop when done</string>
+    <string name="disclaimer_interpretation">These are possible interpretations from sound patterns, not a translation. Cats do not speak a fixed language.</string>
+    <string name="disclaimer_medical">Cat Talk AI cannot diagnose health problems. If a sound worries you, consult a veterinarian.</string>
+    <string name="disclaimer_not_trained_model">Signal analysis (no trained model)</string>
+    <string name="disclaimer_low_confidence">Confidence is low — record again in a quieter moment</string>
+    <string name="status_online">Online</string>
+    <string name="status_offline">Offline</string>
+    <string name="action_start_talking">Start talking</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_translator">Translator</string>
+    <string name="nav_conversations">Conversations</string>
+    <string name="nav_my_cat">My Cat</string>
+    <string name="nav_settings">Settings</string>
+</resources>
