@@ -756,6 +756,25 @@ def main() -> int:
             if not all(a.strip() for a in args[1:]):
                 errors.append(f"RuleBasedInterpreter.kt: blank language for `{en[:40]}`")
 
+    # Coroutine builder imports. `scope.launch { }` without
+    # `import kotlinx.coroutines.launch` is an unresolved reference, and so is
+    # `async`; both are easy to miss because the call looks like a member.
+    for rel, text in sources.items():
+        if "/src/test/" in rel or "/androidTest/" in rel:
+            continue
+        for builder, imp in (("launch", "kotlinx.coroutines.launch"),
+                             ("async", "kotlinx.coroutines.async")):
+            uses = re.search(r"\b[A-Za-z_][\w.()]*\.\s*" + builder + r"\s*[({]", text)
+            if not uses:
+                continue
+            # ActivityResultLauncher.launch / Picker.launch are plain methods.
+            if re.search(r"\b(?:picker|launcher|activityResultLauncher|intentLauncher)\s*\.\s*"
+                         + builder, text) and builder == "launch" and "coroutine" not in text.lower():
+                continue
+            if f"import {imp}" not in text and "import kotlinx.coroutines.*" not in text:
+                errors.append(
+                    f"{rel}: calls `.{builder}{{ }}` but does not import {imp}")
+
     for rel, text in sources.items():
         imports = [line.strip() for line in text.splitlines() if line.startswith("import ")]
         seen_imports: set[str] = set()

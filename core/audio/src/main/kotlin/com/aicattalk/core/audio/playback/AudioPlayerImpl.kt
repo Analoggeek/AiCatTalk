@@ -12,7 +12,10 @@ import com.aicattalk.domain.audio.PlaybackRequest
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -34,8 +37,10 @@ class AudioPlayerImpl @Inject constructor(
     @ApplicationContext private val context: Context
 ) : AudioPlayer {
 
+    private val playerScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+
     private var player: ExoPlayer? = null
-    private var watchdogJob: kotlinx.coroutines.Job? = null
+    private var watchdogJob: Job? = null
 
     private fun ensurePlayer(): ExoPlayer = player ?: ExoPlayer.Builder(context)
         .setHandleAudioBecomingNoisy(true) // pause when headphones are unplugged
@@ -83,7 +88,9 @@ class AudioPlayerImpl @Inject constructor(
                         runCatching { exo.stop() }
                     }
                     // Safety net: never hang forever on a corrupt or zero-length asset.
-                    watchdogJob = CoroutineScope(Dispatchers.Main).launch {
+                    // Reuse the player's scope: a fresh CoroutineScope per call would
+                    // never be cancelled and would pile up unbounded.
+                    watchdogJob = playerScope.launch {
                         delay(MAX_CLIP_WAIT_MS)
                         if (cont.isActive) {
                             exo.removeListener(l)
@@ -127,6 +134,7 @@ class AudioPlayerImpl @Inject constructor(
 
     override fun release() {
         watchdogJob?.cancel()
+        watchdogJob = null
         runCatching { player?.release() }
         player = null
     }
