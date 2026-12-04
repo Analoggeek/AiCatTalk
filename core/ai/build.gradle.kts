@@ -20,7 +20,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        // android.util.Log is unmocked in JVM unit tests and throws
+        // "not mocked" — which would break every failure path that logs.
+        unitTests.isReturnDefaultValues = true
+    }
     // The .tflite model is optional at build time: the app detects its presence
     // at runtime and degrades gracefully (see docs/MODEL_CARD.md).
     androidResources { noCompress += "tflite" }

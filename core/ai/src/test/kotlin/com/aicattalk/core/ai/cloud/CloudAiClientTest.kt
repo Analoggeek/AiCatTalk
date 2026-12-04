@@ -78,24 +78,24 @@ class CloudAiClientTest {
 
     @Test
     fun `malformed model json yields InvalidPayload, never a fake success`() = runTest {
-        // Exercise the parser directly via reflection on the private helper so we
-        // don't need real TLS in unit tests.
-        val method = CloudAiClient::class.java.getDeclaredMethod(
-            "parseInterpretation", String::class.java
-        ).apply { isAccessible = true }
+        // parseInterpretation is internal specifically so this path is testable
+        // without TLS — reflection would break on any signature change.
         val envelope = okPayload("not json at all")
-        val result = method.invoke(client, envelope)
-        assertThat(result).isEqualTo(AiInterpretationResponse.InvalidPayload)
+        assertThat(client.parseInterpretation(envelope))
+            .isEqualTo(AiInterpretationResponse.InvalidPayload)
+        // A blank interpretation must not be accepted as a real answer either.
+        assertThat(client.parseInterpretation(okPayload("""{"interpretation":"  "}""")))
+            .isEqualTo(AiInterpretationResponse.InvalidPayload)
+        // Nor a missing envelope.
+        assertThat(client.parseInterpretation(null))
+            .isEqualTo(AiInterpretationResponse.InvalidPayload)
     }
 
     @Test
     fun `fenced json is extracted correctly`() {
-        val method = CloudAiClient::class.java.getDeclaredMethod(
-            "extractJsonObject", String::class.java
-        ).apply { isAccessible = true }
         val fenced = "```json\n{\"a\":1}\n```"
-        assertThat(method.invoke(client, fenced)).isEqualTo("{\"a\":1}")
+        assertThat(client.extractJsonObject(fenced)).isEqualTo("{\"a\":1}")
         val prose = "Sure! {\"a\":1} hope that helps"
-        assertThat(method.invoke(client, prose)).isEqualTo("{\"a\":1}")
+        assertThat(client.extractJsonObject(prose)).isEqualTo("{\"a\":1}")
     }
 }

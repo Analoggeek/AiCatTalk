@@ -58,11 +58,31 @@ class SpectrogramTest {
     }
 
     @Test
-    fun `real frames carry signal after normalisation`() {
+    fun `normalisation centres every band and keeps values bounded`() {
+        // Per-band mean/std normalisation is the model contract (see MODEL_CARD):
+        // a perfectly steady tone has near-zero variance, so the honest assertion
+        // is that each band is centred and clamped, not that energy is positive.
         val samples = ShortArray(16_000) { i -> (5000 * sin(2 * PI * 700 * i / 16_000.0)).toInt().toShort() }
         val mel = Spectrogram.compute(samples, 16_000, config)
-        val energy = mel.take(60).sumOf { row -> row.sumOf { kotlin.math.abs(it.toDouble()) } }
-        assertThat(energy).isGreaterThan(0.0)
+        val real = 60.coerceAtMost(mel.size)
+        assertThat(mel).hasLength(config.frames)
+
+        for (b in 0 until config.melBands) {
+            val column = (0 until real).map { mel[it][b] }
+            val mean = column.average()
+            assertThat(kotlin.math.abs(mean)).isLessThan(0.35)   // centred
+            // Every value is inside the documented clamp.
+            column.forEach { assertThat(it).isAtLeast(-5f); assertThat(it).isAtMost(5f) }
+        }
+        // Padding rows are exactly 0 (the post-normalisation mean), never raw floor.
+        for (f in real until mel.size) {
+            for (b in 0 until config.melBands) assertThat(mel[f][b]).isEqualTo(0f)
+        }
+        // A real signal still varies across bands: the fundamental lands somewhere.
+        val nonZeroBands = (0 until config.melBands).count { b ->
+            (0 until real).any { mel[it][b] != 0f }
+        }
+        assertThat(nonZeroBands).isGreaterThan(1)
     }
 
     @Test

@@ -3,7 +3,6 @@ package com.aicattalk.core.audio.dsp
 import com.aicattalk.core.audio.assets.WavLoader
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
-import java.io.File
 import kotlin.math.abs
 
 /**
@@ -19,14 +18,12 @@ class AssetFeatureParityTest {
     private val extractor = FeatureExtractorImpl()
 
     private fun asset(name: String): WavLoader.Decoded {
-        // The test runs from the module directory in Gradle's JVM test task.
-        val candidates = listOf(
-            File("../app/src/main/assets/cat_sounds/$name"),
-            File("app/src/main/assets/cat_sounds/$name")
-        )
-        val file = candidates.firstOrNull { it.isFile }
-            ?: error("Asset $name not found — run the test from the repository root")
-        return WavLoader.decode(file.readBytes())
+        // :app's asset folder is registered as a test resource root in
+        // core/audio/build.gradle.kts, so the clips resolve on the classpath
+        // regardless of the working directory Gradle chooses.
+        val stream = javaClass.classLoader?.getResourceAsStream("cat_sounds/$name")
+            ?: error("Asset $name not on the test classpath")
+        return WavLoader.decode(stream.use { it.readBytes() })
     }
 
     @Test

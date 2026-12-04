@@ -159,7 +159,11 @@ class CloudAiClient @Inject constructor() : AiInterpretationClient {
         http.newCall(request).execute()
     }
 
-    private fun parseInterpretation(raw: String?): AiInterpretationResponse {
+    /**
+     * Visible for tests: the parse path must be exercisable without TLS, and
+     * reflection on a private method breaks as soon as the signature moves.
+     */
+    internal fun parseInterpretation(raw: String?): AiInterpretationResponse {
         val content = extractContent(raw) ?: return AiInterpretationResponse.InvalidPayload
         return try {
             val parsed = json.decodeFromString(CatInterpretationJson.serializer(), extractJsonObject(content))
@@ -185,7 +189,7 @@ class CloudAiClient @Inject constructor() : AiInterpretationClient {
     }.getOrNull()
 
     /** Models occasionally wrap JSON in prose or fences; extract the outer object. */
-    private fun extractJsonObject(content: String): String {
+    internal fun extractJsonObject(content: String): String {
         val trimmed = content.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
         val start = trimmed.indexOf('{')
         val end = trimmed.lastIndexOf('}')

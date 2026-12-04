@@ -71,10 +71,22 @@ class SignalHeuristicClassifierTest {
     }
 
     @Test
-    fun `probabilities always sum to one`() = runTest {
+    fun `probabilities are normalised across every class`() = runTest {
+        // The classifier normalises all 8 scores and then keeps the top 3 in
+        // `alternatives`, so top + alternatives is AT MOST 1 and is generally less.
+        // What must hold: the reported values are probabilities, ordered, and the
+        // visible ones cannot exceed a total of 1.
         val out = classify(features(700, 600f, 0.12f, 0.1f, 1000f, 0.1f, 0.2f, 0.9f, 1))
-        val total = out.confidence + out.alternatives.sumOf { it.confidence.toDouble() }.toFloat()
-        assertThat(total).isWithin(0.001f).of(1f)
+        val shown = out.confidence + out.alternatives.sumOf { it.confidence.toDouble() }.toFloat()
+        assertThat(out.confidence).isAtLeast(0f)
+        assertThat(out.confidence).isAtMost(1f)
+        assertThat(shown).isAtMost(1.0001f)
+        assertThat(shown).isGreaterThan(0f)
+        // Alternatives are strictly ordered and never beat the winner.
+        val rest = out.alternatives.map { it.confidence }
+        rest.forEach { assertThat(it).isAtMost(out.confidence) }
+        assertThat(rest).isInOrder(compareByDescending { it })
+        assertThat(out.alternatives.size).isAtMost(3)
     }
 
     @Test

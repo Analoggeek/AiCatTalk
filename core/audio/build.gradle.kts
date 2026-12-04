@@ -14,6 +14,14 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    // The parity test compares Kotlin DSP output against the real shipped clips.
+    // Expose :app's asset folder as a test resource root: unit tests cannot read
+    // another module's assets, and copying 19 WAVs would let them drift.
+    sourceSets {
+        getByName("test") {
+            resources.srcDirs("src/test/resources", "../app/src/main/assets")
+        }
+    }
     testOptions { unitTests.isIncludeAndroidResources = true }
 }
 
