@@ -1,12 +1,13 @@
 # Building CAT TALK AI
 
-## Why there is no prebuilt APK in this repository
+## Where the APK comes from
 
 The authoring environment has **no JDK, no Android SDK, and no network route to
-Google Maven or Maven Central**, so Gradle cannot resolve Android Gradle Plugin
-or AndroidX artifacts here. The project is therefore delivered as complete,
-reviewed source with a verified static check, and the APK is produced on your
-machine or in CI. No APK is bundled or claimed.
+Google Maven or Maven Central**, so Gradle cannot run there. The project is
+delivered as source and is built by CI
+(`.github/workflows/android.yml`), which compiles the app, runs the unit and
+instrumented tests, lints, and uploads a `cattalk-debug-apk` artifact. No APK is
+committed to the repository.
 
 ## Requirements
 

@@ -162,13 +162,43 @@ jobs:
       - name: Decode keystore
         run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > release.jks
       - name: Build signed release
+        # Same gates as ci/build-release.sh: a release must never bypass the
+        # static check or the tests, even when it is built by CI.
         env:
           CATTALK_RELEASE_STORE_FILE: release.jks
           CATTALK_RELEASE_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           CATTALK_RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           CATTALK_RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew --no-daemon bundleRelease --stacktrace
-      - uses: actions/upload-artifact@v4
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 tools/static_check.py
+          ./gradlew --no-daemon testReleaseUnitTest --stacktrace 2>&1 | tee /tmp/release.log
+          ./gradlew --no-daemon bundleRelease assembleRelease --stacktrace 2>&1 | tee -a /tmp/release.log
+
+      - name: Verify the artifacts are actually signed
+        # Fail loudly instead of uploading an unsigned bundle that Play rejects.
+        run: |
+          set -euo pipefail
+          aab=$(ls app/build/outputs/bundle/release/*.aab)
+          apk=$(ls app/build/outputs/apk/release/*.apk)
+          echo "aab=$aab apk=$apk"
+          # An unsigned release APK has no META-INF/*.RSA; a signed one always does.
+          unzip -l "$apk" | grep -qE 'META-INF/.*\.(RSA|DSA|EC)' \
+            || { echo "::error::release APK has no signature block"; exit 1; }
+          unzip -l "$aab" | grep -q 'base/manifest/' \
+            || { echo "::error::bundle is malformed"; exit 1; }
+          ls -lh "$aab" "$apk"
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
         with:
-          name: cattalk-release-aab
-          path: app/build/outputs/bundle/release/*.aab
+          name: cattalk-release
+          path: |
+            app/build/outputs/bundle/release/*.aab
+            app/build/outputs/apk/release/*.apk
+          retention-days: 30
+
+      - name: Report release problems
+        if: failure()
+        run: python3 tools/ci_errors.py /tmp/release.log || true

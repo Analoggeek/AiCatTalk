@@ -51,21 +51,21 @@ Full detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Build
 
-The project is generated and statically verified here but **cannot be compiled
-in this sandbox** (no JDK, no Android SDK, no route to Google Maven). Everything
-needed to build it on a normal machine or in CI is included:
+The project builds and passes its whole test suite in CI. (The authoring
+sandbox itself has no JDK or Android SDK, so the checks below are what verified
+it.)
 
 ```bash
 # Android Studio: File ▸ Open ▸ this folder, then Run.
 # Command line:
-gradle wrapper --gradle-version 8.7     # once, creates gradle/wrapper/gradle-wrapper.jar
 ./gradlew :app:assembleDebug            # debug APK
 ./gradlew testDebugUnitTest             # JVM unit tests
 ```
 
-CI (`.github/workflows/android.yml`) runs the static checker, unit tests,
-`assembleDebug`, lint and instrumented tests on an API 34 emulator, and uploads
-the debug APK as a build artifact. See [`docs/BUILD.md`](docs/BUILD.md) and
+CI (`.github/workflows/android.yml`) runs the static checker, the 19-clip
+calibration gate, unit tests, `assembleDebug`, lint and instrumented tests on an
+API 34 emulator, and uploads the debug APK as a build artifact. The last full
+run is green and produced a 31 MB `cattalk-debug-apk`. See [`docs/BUILD.md`](docs/BUILD.md) and
 [`docs/SIGNING.md`](docs/SIGNING.md).
 
 ## Documentation

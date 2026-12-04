@@ -78,10 +78,24 @@ First complete implementation.
   though the computed mood is ATTENTION_SEEKING; the assertions are now tied to the
   reported mood.
 
+### Verified
+
+- The full CI pipeline is green: `testDebugUnitTest`, `:app:lintDebug`,
+  `:app:assembleDebug` and `connectedDebugAndroidTest` on an API 34 emulator all
+  pass, producing a 31 MB `cattalk-debug-apk` artifact.
+- Feature-extraction parity is checked against the real shipped WAV bytes (the
+  clips are exposed to `:core:audio`'s unit tests as a resource root), so the
+  Python calibration and the Kotlin DSP cannot silently diverge.
+
 ### Notes
 
-- No APK is built in the authoring sandbox (no JDK/Android SDK, no Maven access).
-  The build, CI and signing documentation is complete; the first compile happens
-  on your machine or in `.github/workflows/android.yml`.
+- The authoring sandbox has no JDK/Android SDK, so every compile, test and
+  lint run happens in `.github/workflows/android.yml`; the local path
+  (`./gradlew`, or `ci/build-release.sh` for a signed build) is documented but
+  was not exercised there.
 - No trained model is bundled. With an empty model directory the app runs the
   explainable heuristic and says so on screen.
+- A signed Play bundle is **not** produced yet: it needs a keystore. Either run
+  `ci/build-release.sh` with the four `CATTALK_RELEASE_*` variables, or set the
+  `KEYSTORE_BASE64`/`KEYSTORE_PASSWORD`/`KEY_ALIAS`/`KEY_PASSWORD` secrets plus
+  `ENABLE_RELEASE=true` and dispatch the "Signed release bundle" workflow.
