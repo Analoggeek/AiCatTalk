@@ -52,7 +52,11 @@ class AndroidSpeechRecognizerService @Inject constructor(
                 ?: return@withContext SpeechResult.RecognizerUnavailable
             active = recognizer
 
-            suspendCancellableCoroutine { cont ->
+            // The continuation type is explicit: with the two early
+            // `return@withContext SpeechResult.RecognizerUnavailable` paths above,
+            // inference otherwise narrows `cont` to that subtype and the generic
+            // `finish(SpeechResult)` call no longer type-checks.
+            suspendCancellableCoroutine<SpeechResult> { cont ->
                 var finished = false
                 fun finish(result: SpeechResult) {
                     if (finished) return
