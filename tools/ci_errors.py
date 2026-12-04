@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Turn a Gradle log into GitHub Actions step annotations.
+
+Why this exists: when a build breaks in CI, the only thing you can read from a
+restricted environment is the annotation list (`gh run view`), not the raw log
+download. So we surface the actual compiler/test errors as annotations, which
+are small, ordered and always available on the run summary.
+
+Usage: python3 tools/ci_errors.py /tmp/build.log [max_annotations]
+"""
+from __future__ import annotations
+
+import os
+import re
+import sys
+
+# Kotlin emits `e: file:///path/File.kt:12:5 message`, javac emits `File.java:12: error:`,
+# Gradle emits `> Task :x FAILED` and `* What went wrong:` blocks.
+PATTERNS = [
+    re.compile(r"^e: (?:file://)?(?P<loc>\S+?)(?::(?P<line>\d+):(?:\d+:)?)? (?P<msg>.+)$"),
+    re.compile(r"^(?P<loc>\S+\.java:\d+): error: (?P<msg>.+)$"),
+    re.compile(r"^\s*(?P<msg>FAILURE: Build failed with an exception.*)$"),
+    re.compile(r"^\s*(?P<msg>\* What went wrong:.*)$"),
+    re.compile(r"^\s*(?P<msg>Cause: .*)$"),
+    re.compile(r"^(?P<loc>\S+?\.[a-zA-Z]+:\d+).*?(?P<msg>[Aa]ssertionError.*)$"),
+    re.compile(r"^\s*(?P<msg>Execution failed for task '[^']+'\.?)$"),
+    re.compile(r"^(?P<msg>.*\bFAILED\b.*)$"),
+]
+
+# Lines that are noise even when they mention a failure.
+NOISE = re.compile(
+    r"(Downloading|Download |Cache |deprecat|warning:|w: |Node\.js|setup-java|"
+    r"^\s*at |^\s*\.\.\. \d+ more|^\s*$)",
+    re.IGNORECASE,
+)
+
+MAX_MSG = 320
+
+
+def clean(text: str) -> str:
+    text = " ".join(text.split())
+    return text[:MAX_MSG]
+
+
+def extract(log: str) -> list[str]:
+    found: list[str] = []
+    seen: set[str] = set()
+    for raw in log.splitlines():
+        line = raw.rstrip()
+        if not line.strip() or NOISE.search(line):
+            continue
+        for pat in PATTERNS:
+            m = pat.match(line)
+            if not m:
+                continue
+            loc = (m.groupdict().get("loc") or "").strip()
+            msg = (m.groupdict().get("msg") or "").strip()
+            if not msg:
+                continue
+            # Keep only the tail of absolute paths: the file name is what matters.
+            if loc:
+                loc = loc.split("/src/")[-1] if "/src/" in loc else loc.rsplit("/", 1)[-1]
+                entry = f"{loc} {msg}"
+            else:
+                entry = msg
+            entry = clean(entry)
+            key = re.sub(r"\d+", "#", entry)
+            if key in seen:
+                continue
+            seen.add(key)
+            found.append(entry)
+            break
+    return found
+
+
+def main() -> int:
+    if len(sys.argv) < 2:
+        print("usage: ci_errors.py <logfile> [max]", file=sys.stderr)
+        return 2
+    path = sys.argv[1]
+    limit = int(sys.argv[2]) if len(sys.argv) > 2 else 20
+    try:
+        log = open(path, encoding="utf-8", errors="replace").read()
+    except OSError as exc:
+        print(f"::error::could not read build log: {exc}")
+        return 1
+
+    errors = extract(log)
+    if not errors:
+        # Nothing matched: still emit something useful rather than a silent pass.
+        tail = [l for l in log.splitlines() if l.strip()][-8:]
+        for line in tail:
+            print(f"::error::{clean(line)}")
+        return 1
+
+    for entry in errors[:limit]:
+        # `::error::` makes the line an annotation on the run summary.
+        print(f"::error::{entry}")
+    print(f"({len(errors)} distinct problem line(s); showing {min(limit, len(errors))})")
+
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary_path:
+        with open(summary_path, "a", encoding="utf-8") as fh:
+            fh.write("### Build problems\n\n")
+            for entry in errors[:60]:
+                fh.write(f"- `{entry}`\n")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
