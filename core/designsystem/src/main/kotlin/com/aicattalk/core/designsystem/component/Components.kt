@@ -311,7 +311,13 @@ fun EmptyState(
 
 /** Compact metadata chip (intent, source, duration). */
 @Composable
-fun MetaChip(text: String, modifier: Modifier = Modifier, color: Color = CatTalkColors.Violet300) {
+fun MetaChip(
+    text: String,
+    // `color` precedes `modifier`: all 21 call sites pass (text, color) positionally,
+    // and Compose convention is for trailing modifiers.
+    color: Color = CatTalkColors.Violet300,
+    modifier: Modifier = Modifier
+) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelSmall,

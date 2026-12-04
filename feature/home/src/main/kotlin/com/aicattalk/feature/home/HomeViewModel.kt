@@ -63,19 +63,22 @@ class HomeViewModel @Inject constructor(
     ) { profile, turns, settings, connection ->
         val catTurns = turns.filter { it.direction == TurnDirection.CAT_TO_HUMAN && it.mood != null }
         val latestMood = catTurns.firstOrNull()?.mood ?: CatMood.UNKNOWN
+        // The filter above proves mood != null, but that is a runtime fact the
+        // compiler cannot carry into `confident.mood`, so narrow it here.
         val confident = catTurns.firstOrNull { (it.moodConfidence ?: 0f) >= 0.45f }
+            ?.let { turn -> turn.mood?.let { mood -> turn to mood } }
         val dayStart = System.currentTimeMillis() - 86_400_000L
         HomeUiState(
             cat = profile,
             recent = turns.take(4).map { it.toRecentUi() },
             moodHeadline = when {
                 catTurns.isEmpty() -> "No reading yet"
-                confident != null -> "Looks ${confident.mood.displayName.lowercase()}"
+                confident != null -> "Looks ${confident.second.displayName.lowercase()}"
                 else -> "Unclear signals"
             },
             moodDetail = when {
                 catTurns.isEmpty() -> "Record your cat to build a mood picture."
-                confident != null -> "From ${catTurns.indexOf(confident) + 1} recent recording(s) — treat it as a guess, not a diagnosis."
+                confident != null -> "From ${catTurns.indexOf(confident.first) + 1} recent recording(s) — treat it as a guess, not a diagnosis."
                 else -> "Recent recordings were ambiguous. Try a quiet room and a single clear sound."
             },
             mood = latestMood,
