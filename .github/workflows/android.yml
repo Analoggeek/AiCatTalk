@@ -45,21 +45,32 @@ jobs:
       - name: Unit tests (JVM)
         # Tee the log so failures can be turned into annotations we can read
         # without downloading the raw (often large) build log.
-        run: ./gradlew --no-daemon testDebugUnitTest --stacktrace 2>&1 | tee /tmp/build.log
+        # pipefail: without it the pipeline status is tee's, so a failing build
+        # reports success and CI goes green while producing nothing.
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon testDebugUnitTest --stacktrace 2>&1 | tee /tmp/build.log
 
       - name: Report build problems
         if: failure()
         run: python3 tools/ci_errors.py /tmp/build.log || true
 
       - name: Assemble debug APK
-        run: ./gradlew --no-daemon :app:assembleDebug --stacktrace 2>&1 | tee -a /tmp/build.log
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon :app:assembleDebug --stacktrace 2>&1 | tee -a /tmp/build.log
 
       - name: Report build problems
         if: failure()
         run: python3 tools/ci_errors.py /tmp/build.log || true
 
       - name: Lint
-        run: ./gradlew --no-daemon :app:lintDebug --stacktrace 2>&1 | tee -a /tmp/build.log
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon :app:lintDebug --stacktrace 2>&1 | tee -a /tmp/build.log
 
       - name: Report lint problems
         if: failure()
@@ -113,6 +124,7 @@ jobs:
           # -no-window keeps it fast; audio is stubbed on emulators, so the
           # hardware-dependent assertions are written to tolerate that.
           script: |
+            set -o pipefail
             ./gradlew --no-daemon connectedDebugAndroidTest --stacktrace 2>&1 | tee /tmp/androidtest.log
 
       - name: Report instrumented test problems
