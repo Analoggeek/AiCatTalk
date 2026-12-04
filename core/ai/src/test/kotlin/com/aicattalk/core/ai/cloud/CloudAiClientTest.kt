@@ -83,9 +83,17 @@ class CloudAiClientTest {
         val envelope = okPayload("not json at all")
         assertThat(client.parseInterpretation(envelope))
             .isEqualTo(AiInterpretationResponse.InvalidPayload)
-        // A blank interpretation must not be accepted as a real answer either.
-        assertThat(client.parseInterpretation(okPayload("""{"interpretation":"  "}""")))
-            .isEqualTo(AiInterpretationResponse.InvalidPayload)
+        // Structurally valid JSON whose interpretation is whitespace must not be
+        // accepted as a real answer either (every required field is present here,
+        // so this exercises the isBlank() guard, not a missing field).
+        assertThat(
+            client.parseInterpretation(
+                okPayload(
+                    """{"sound_type":"meow","possible_mood":"happy","interpretation":"   ",""" +
+                        """"confidence":0.9,"suggested_action":"Pet the cat."}"""
+                )
+            )
+        ).isEqualTo(AiInterpretationResponse.InvalidPayload)
         // Nor a missing envelope.
         assertThat(client.parseInterpretation(null))
             .isEqualTo(AiInterpretationResponse.InvalidPayload)

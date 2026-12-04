@@ -85,7 +85,7 @@ class SignalHeuristicClassifierTest {
         // Alternatives are strictly ordered and never beat the winner.
         val rest = out.alternatives.map { it.confidence }
         rest.forEach { assertThat(it).isAtMost(out.confidence) }
-        assertThat(rest).isInOrder(compareByDescending { it })
+        rest.zipWithNext().forEach { (a, b) -> assertThat(a).isAtLeast(b) }
         assertThat(out.alternatives.size).isAtMost(3)
     }
 
