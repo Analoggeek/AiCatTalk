@@ -459,6 +459,48 @@ def check_design_tokens() -> list[str]:
     return sorted(set(problems))
 
 
+def check_version_catalog() -> list[str]:
+    """Catch version-catalog mistakes that only surface when Gradle resolves deps.
+
+    Learned the hard way twice in CI:
+      · `androidx.test:rules` was pinned to `androidxTestRunner` (1.6.2). That
+        artifact has its own release line and no 1.6.x, so every androidTest
+        classpath failed to resolve — and the failure only appeared at lint time.
+      · a declared-but-unused artifact still costs a full resolution cycle.
+    """
+    import re as _re
+
+    path = os.path.join(ROOT, "gradle/libs.versions.toml")
+    if not os.path.isfile(path):
+        return []
+    text = open(path, encoding="utf-8").read()
+    versions = dict(_re.findall(r'^([\w.-]+)\s*=\s*"([^"]+)"', text, _re.M))
+    libs = {}
+    for m in _re.finditer(
+        r'^([\w.-]+)\s*=\s*\{\s*module\s*=\s*"([^"]+)"\s*(?:,\s*version\.ref\s*=\s*"([^"]+)")?',
+        text, _re.M,
+    ):
+        libs[m.group(1)] = (m.group(2), m.group(3))
+
+    problems: list[str] = []
+    # `rules`/`runner`/`core` under androidx.test release independently, so a
+    # version key named after one artifact must never pin another. This exact
+    # bug (rules ← androidxTestRunner 1.6.2) broke every androidTest classpath.
+    for alias, (coord, ref) in libs.items():
+        if not coord.startswith("androidx.test:"):
+            continue
+        artifact = coord.rsplit(":", 1)[-1]
+        m = _re.match(r"androidxTest(\w+)", ref or "")
+        if not m:
+            continue
+        ref_artifact = m.group(1).lower()
+        if ref_artifact != artifact.lower():
+            problems.append(
+                f"gradle/libs.versions.toml: '{coord}' uses '{ref}', which belongs to "
+                f"androidx.test:{ref_artifact} — these artifacts release independently")
+    return problems
+
+
 def main() -> int:
     types: dict[str, str] = {}                     # fq -> file
     members: dict[str, set[str]] = defaultdict(set)   # fq -> member names
@@ -630,6 +672,7 @@ def main() -> int:
     errors.extend(check_bindings_injectable())
     errors.extend(check_duplicate_bindings())
     errors.extend(check_design_tokens())
+    errors.extend(check_version_catalog())
 
     # Undefined local/private helper calls. `suggestedAction(mood, lang)` with no
     # `fun suggestedAction(` anywhere in the file is a hard compile error, and import
