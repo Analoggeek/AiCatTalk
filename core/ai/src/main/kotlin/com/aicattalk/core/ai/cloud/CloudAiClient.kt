@@ -133,7 +133,15 @@ class CloudAiClient @Inject constructor() : AiInterpretationClient {
             val response = post(cfg, json.encodeToString(ChatCompletionRequest.serializer(), body))
             if (!response.isSuccessful) return null
             val content = extractContent(response.body?.string()) ?: return null
-            json.decodeFromString(HumanIntentJson.serializer(), extractJsonObject(content))
+            // Map the wire DTO to the domain type: the JSON shape is an
+            // implementation detail and must not leak past this class.
+            val dto = json.decodeFromString(HumanIntentJson.serializer(), extractJsonObject(content))
+            if (dto.intent.isBlank()) return null
+            AiIntentResult(
+                intent = dto.intent,
+                confidence = dto.confidence.coerceIn(0f, 1f),
+                language = dto.language
+            )
         } catch (e: Exception) {
             Log.w(TAG, "Intent refinement failed: ${e.javaClass.simpleName}")
             null

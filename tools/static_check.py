@@ -802,6 +802,53 @@ def main() -> int:
                 f"{rel}: declares @Serializable but {gmod} does not apply the "
                 f"kotlin-serialization plugin")
 
+    # Return-type mismatches of the shape that shipped in CloudAiClient:
+    #   fun f(): DomainType?  { ... return WireDto(...) }
+    # Kotlin rejects it, but it is invisible to name-resolution checks because both
+    # types exist. Compare the declared return type with every returned constructor.
+    _declared = {}
+    for _rel, _text in sources.items():
+        for _m in re.finditer(r"\bdata class (\w+)", _text):
+            _declared[_m.group(1)] = _rel
+    for rel, text in sources.items():
+        for m in re.finditer(
+            r"\bfun\s+(\w+)\s*\([^)]*\)\s*:\s*([\w.]+\??)\s*\{", text, re.S
+        ):
+            ret = m.group(2).split(".")[-1].rstrip("?")
+            # A nested type (e.g. `Result` declared inside the same class) is a
+            # legitimate wrapper around the implemented value, not a mismatch.
+            if re.search(r"\b(?:sealed\s+)?(?:interface|class)\s+" + re.escape(ret) + r"\b",
+                         text):
+                # Genuinely nested (declared inside the enclosing class) - the
+                # function returns one of its own wrapper cases, not a foreign type.
+                continue
+            body_start = m.end()
+            # take the function body (balanced braces)
+            depth, i = 1, body_start
+            while i < len(text) and depth:
+                if text[i] == "{":
+                    depth += 1
+                elif text[i] == "}":
+                    depth -= 1
+                i += 1
+            body = text[body_start : i - 1]
+            # Both `return X(...)` and a trailing expression `X(...)` (Kotlin's
+            # implicit return) count; the CloudAiClient bug was the trailing form.
+            candidates = list(re.finditer(r"\breturn\s+([A-Z]\w*)\s*[({]", body))
+            tail = re.search(r"\n\s*([A-Z]\w*)\s*\(", body)
+            if tail:
+                candidates.append(tail)
+            for r in candidates:
+                produced = r.group(1)
+                if produced == ret:
+                    continue
+                # Only flag when both sides are known local declarations.
+                if ret in _declared and produced in _declared:
+                    line_no = text[: m.start()].count("\n") + 1
+                    errors.append(
+                        f"{rel}:{line_no}: `{m.group(1)}()` returns {produced} but "
+                        f"declares {ret} - map between the wire and domain types")
+
     for rel, text in sources.items():
         imports = [line.strip() for line in text.splitlines() if line.startswith("import ")]
         seen_imports: set[str] = set()
