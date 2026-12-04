@@ -1,6 +1,9 @@
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)
+    // @Serializable classes live here (AiApi.kt); without the compiler plugin the
+    // generated .serializer() does not exist and CloudAiClient cannot compile.
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
 }

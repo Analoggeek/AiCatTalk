@@ -775,6 +775,33 @@ def main() -> int:
                 errors.append(
                     f"{rel}: calls `.{builder}{{ }}` but does not import {imp}")
 
+    # The kotlin-serialization COMPILER PLUGIN must be applied to every module that
+    # declares @Serializable types: otherwise .serializer() is never generated and
+    # the reference is unresolved. The runtime dependency alone is not enough.
+    repo_root2 = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    _gradles = {}
+    for _dp, _dns, _fns in os.walk(repo_root2):
+        if f"{os.sep}build{os.sep}" in _dp or f"{os.sep}.git" in _dp:
+            continue
+        _dns[:] = [d for d in _dns if d not in (".git", "build")]
+        if "build.gradle.kts" in _fns:
+            _gradles[_dp] = open(os.path.join(_dp, "build.gradle.kts"), encoding="utf-8").read()
+    for rel, text in sources.items():
+        if "/src/test/" in rel or "/androidTest/" in rel:
+            continue
+        if "@Serializable" not in text and ".serializer()" not in text:
+            continue
+        full = os.path.join(repo_root2, rel)
+        owner = os.path.dirname(full)
+        while owner and owner not in _gradles and len(owner) > len(repo_root2):
+            owner = os.path.dirname(owner)
+        gtext = _gradles.get(owner, "")
+        if "kotlin.serialization" not in gtext:
+            gmod = os.path.relpath(os.path.join(owner, "build.gradle.kts"), repo_root2)
+            errors.append(
+                f"{rel}: declares @Serializable but {gmod} does not apply the "
+                f"kotlin-serialization plugin")
+
     for rel, text in sources.items():
         imports = [line.strip() for line in text.splitlines() if line.startswith("import ")]
         seen_imports: set[str] = set()
