@@ -95,8 +95,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: unit-test-reports
-          path: '**/build/reports/tests/**'
+          # XML carries the assertion text; HTML is for humans.
+          path: |
+            **/build/test-results/**
+            **/build/reports/tests/**
           if-no-files-found: ignore
+          retention-days: 7
 
   instrumented:
     name: Instrumented tests (API 34 emulator)

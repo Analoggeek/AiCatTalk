@@ -29,6 +29,11 @@ PATTERNS = [
                r"Duplicate resources|Duplicate value for resource).*)$"),
     re.compile(r"^(?P<loc>\S+\.xml:\d+).*?(?P<msg>.*(?:error|Error).*)$"),
     re.compile(r"^(?P<msg>.*\bFAILED\b.*)$"),
+    # JUnit/Gradle test failure detail lines
+    re.compile(r"^\s*(?P<msg>java\.lang\.AssertionError.*)$"),
+    re.compile(r"^\s*(?P<msg>org\.junit\.comparison\.ComparisonFailure.*)$"),
+    re.compile(r"^\s*(?P<msg>expected:.*but was:.*)$"),
+    re.compile(r"^\s*(?P<msg>.*Test > .*FAILED.*)$"),
 ]
 
 # Lines that are noise even when they mention a failure.
