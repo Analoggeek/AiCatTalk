@@ -24,6 +24,9 @@ PATTERNS = [
     re.compile(r"^\s*(?P<msg>Cause: .*)$"),
     re.compile(r"^(?P<loc>\S+?\.[a-zA-Z]+:\d+).*?(?P<msg>[Aa]ssertionError.*)$"),
     re.compile(r"^\s*(?P<msg>Execution failed for task '[^']+'\.?)$"),
+    # Gradle prefixes the actual cause of a task failure with "> ". Without this
+    # the annotation list shows the stack tail and never the reason.
+    re.compile(r"^\s*>\s+(?P<msg>.+)$"),
     # aapt2 / AGP resource failures
     re.compile(r"^(?P<msg>.*(?:Android resource .*|resource .* not found|"
                r"Duplicate resources|Duplicate value for resource).*)$"),
@@ -134,14 +137,26 @@ def main() -> int:
             print(f"::error::{clean(line)}")
         return 1
 
-    for entry in errors[:limit]:
+    # GitHub caps a step at 10 annotations total, so the ordering here decides
+    # whether the real cause is visible at all: causes first, headers last.
+    def priority(entry: str) -> int:
+        if re.search(r"(Caused by|Could not|Failed to|not found|No such|"
+                     r"Unresolved|error:|error\(|Invalid|Cannot)", entry):
+            return 0
+        if entry.startswith(">"):
+            return 1
+        return 2
+
+    ordered = sorted(errors, key=priority)
+    # Reserve two slots for the log tail: AGP sometimes prints the only useful
+    # line after everything else, but it must not crowd the errors out.
+    budget = max(1, limit - 2)
+    for entry in ordered[:budget]:
         # `::error::` makes the line an annotation on the run summary.
         print(f"::error::{entry}")
-    print(f"({len(errors)} distinct problem line(s); showing {min(limit, len(errors))})")
+    print(f"({len(errors)} distinct problem line(s); showing {min(budget, len(errors))})")
 
-    # Emit the final lines too: annotations are the only channel that survives a
-    # blocked log download, and AGP always ends with the useful part.
-    tail = [l.strip() for l in log.splitlines() if l.strip()][-12:]
+    tail = [l.strip() for l in log.splitlines() if l.strip()][-2:]
     for line in tail:
         print(f"::error::TAIL {clean(line)}")
 
