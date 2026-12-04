@@ -227,6 +227,43 @@ def check_string_resources() -> list[str]:
                 text = open(full, encoding="utf-8").read()
                 for name in _re.findall(r'<string\s+name="([^"]+)"', text):
                     decl_count.setdefault(name, []).append(os.path.relpath(full, root))
+    # XML string-resource syntax that aapt2 rejects. Kotlin escaping does not apply
+    # to resources, so `cat\\'s` is a literal backslash and fails the build, and a
+    # bare apostrophe is also an error unless the whole value is double-quoted.
+    for parent in ("app", "feature", "core", "data"):
+        base = os.path.join(root, parent)
+        if not os.path.isdir(base):
+            continue
+        for dirpath, _, files in os.walk(base):
+            if f"{os.sep}build{os.sep}" in dirpath:
+                continue
+            if not dirpath.endswith(os.path.join("res", "values")):
+                continue
+            for xml in files:
+                if not xml.endswith(".xml"):
+                    continue
+                full = os.path.join(dirpath, xml)
+                rel = os.path.relpath(full, root)
+                text = open(full, encoding="utf-8").read()
+                for body_match in _re.finditer(
+                    r'<string\s+name="([^"]+)"[^>]*>(.*?)</string>', text, _re.S
+                ):
+                    name, body = body_match.group(1), body_match.group(2)
+                    if "\\'" in body:
+                        problems.append(
+                            f"{rel}: string `{name}` contains `\\'` - backslashes are "
+                            f"not escapes in XML; quote the value or use \\'")
+                    quoted = body.startswith('"') and body.rstrip().endswith('"')
+                    bare = body.replace('\\"', "")
+                    if "'" in bare and not quoted:
+                        problems.append(
+                            f"{rel}: string `{name}` has an unescaped apostrophe "
+                            f"(aapt2 error); wrap the value in double quotes or use \\'")
+                    if "&" in body and not _re.search(r"&(amp|lt|gt|quot|apos|#\d+);", body):
+                        problems.append(f"{rel}: string `{name}` has a bare `&`")
+                    if "<" in body:
+                        problems.append(f"{rel}: string `{name}` has a bare `<`")
+
     for name, owners in sorted(decl_count.items()):
         if len(owners) > 1:
             problems.append(

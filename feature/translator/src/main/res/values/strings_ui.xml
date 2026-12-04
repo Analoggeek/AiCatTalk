@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="human_to_cat_examples">Or type: “khaana do” / “let's play”</string>
+    <string name="human_to_cat_examples">"Or type: “khaana do” / “let's play”"</string>
 </resources>

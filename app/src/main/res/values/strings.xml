@@ -3,7 +3,7 @@
     <string name="app_name">Cat Talk AI</string>
     <string name="app_tagline">Understand each other</string>
     <string name="mic_rationale_title">Cat Talk AI needs your microphone</string>
-    <string name="mic_rationale_body">The microphone is used to hear your voice and your cat\'s vocalisations. Audio is processed on this device unless you explicitly allow cloud AI, and recordings are only saved when you turn that on.</string>
+    <string name="mic_rationale_body">"The microphone is used to hear your voice and your cat's vocalisations. Audio is processed on this device unless you explicitly allow cloud AI, and recordings are only saved when you turn that on."</string>
     <string name="allow_microphone">Allow microphone</string>
     <string name="not_now">Not now</string>
     <string name="recording_indicator">Recording — tap stop when done</string>
