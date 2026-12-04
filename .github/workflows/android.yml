@@ -59,7 +59,17 @@ jobs:
         run: python3 tools/ci_errors.py /tmp/build.log || true
 
       - name: Lint
-        run: ./gradlew --no-daemon :app:lintDebug --stacktrace
+        run: ./gradlew --no-daemon :app:lintDebug --stacktrace 2>&1 | tee -a /tmp/build.log
+
+      - name: Report lint problems
+        if: failure()
+        run: |
+          # Lint reports are the authoritative list; the log is a fallback.
+          if [ -f app/build/reports/lint-results-debug.txt ]; then
+            grep -E "Error:|error:" app/build/reports/lint-results-debug.txt | head -40 \
+              | sed 's/^/::error::/' || true
+          fi
+          python3 tools/ci_errors.py /tmp/build.log || true
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
