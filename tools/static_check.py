@@ -356,6 +356,12 @@ def check_bindings_injectable() -> list[str]:
                         injectable.add(m.group(1))
                 for m in _re.finditer(r"@Inject\s+lateinit\s+var\s+(\w+)", text):
                     pass
+                # Secondary constructor form:
+                #   class X(...) : Y {  @Inject constructor() : this(...) }
+                for m in _re.finditer(
+                        r"class\s+(\w+)[^{]*\{[^}]*?@Inject\s+constructor\s*\(",
+                        text):
+                    injectable.add(m.group(1))
 
     for name, where in sorted(bound.items()):
         if name not in injectable:
@@ -996,6 +1002,31 @@ def main() -> int:
             errors.append(
                 f"{rel}:{line_no}: copyInto needs the destination array, got "
                 f"`{m.group(1)}` (an index)")
+
+    # @Inject constructors must not take primitives/String: Dagger has no binding
+    # for them, so it fails with "cannot be provided without an @Inject
+    # constructor". Default values do not help - they are not bindings.
+    for rel, text in sources.items():
+        if "/src/test/" in rel or "/androidTest/" in rel:
+            continue
+        for m in re.finditer(r"@Inject\s+constructor\s*\(", text):
+            i = text.index("(", m.start())
+            depth, j = 1, i + 1
+            while j < len(text) and depth:
+                if text[j] == "(":
+                    depth += 1
+                elif text[j] == ")":
+                    depth -= 1
+                j += 1
+            params = text[i + 1 : j - 1]
+            prims = re.findall(
+                r"(\w+)\s*:\s*(Int|Float|Double|Long|Boolean|String)\b", params)
+            if prims:
+                line_no = text[: m.start()].count("\n") + 1
+                names = ", ".join(a for a, _ in prims)
+                errors.append(
+                    f"{rel}:{line_no}: @Inject constructor takes non-injectable "
+                    f"primitive(s) {names} - Dagger has no binding for them")
 
     for rel, text in sources.items():
         imports = [line.strip() for line in text.splitlines() if line.startswith("import ")]

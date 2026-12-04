@@ -14,11 +14,18 @@ import kotlin.math.sqrt
  * 50 % overlap — long enough to resolve a 300 Hz cat fundamental, short enough
  * to track the fast pitch sweeps typical of meows and trills.
  */
-class FeatureExtractorImpl @Inject constructor(
-    private val frameMs: Int = 32,
-    private val hopRatio: Float = 0.5f,
-    private val mfccCount: Int = 13
+class FeatureExtractorImpl(
+    private val frameMs: Int,
+    private val hopRatio: Float,
+    private val mfccCount: Int
 ) : FeatureExtractor {
+
+    /**
+     * Dagger entry point. The tunables above must NOT have default values in the
+     * injected constructor: a default argument is not a binding, so Dagger reports
+     * "cannot be provided without an @Inject constructor". They are supplied here.
+     */
+    @Inject constructor() : this(frameMs = 32, hopRatio = 0.5f, mfccCount = 13)
 
     override fun extract(samples: ShortArray, sampleRate: Int): AcousticFeatures {
         val total = samples.size
