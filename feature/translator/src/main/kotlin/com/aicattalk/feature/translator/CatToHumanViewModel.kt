@@ -112,7 +112,7 @@ class CatToHumanViewModel @Inject constructor(
                         }
                         RecordingEvent.AutoStoppedBySilence,
                         is RecordingEvent.Started, is RecordingEvent.Finished -> Unit
-                        RecordingEvent.Failed -> Unit
+                        is RecordingEvent.Failed -> Unit
                     }
                 }
                 _state.update { it.copy(isRecording = false) }

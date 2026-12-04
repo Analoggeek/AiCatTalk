@@ -849,6 +849,92 @@ def main() -> int:
                         f"{rel}:{line_no}: `{m.group(1)}()` returns {produced} but "
                         f"declares {ret} - map between the wire and domain types")
 
+    # `return` inside a default parameter value is prohibited in Kotlin.
+    for rel, text in sources.items():
+        for m in re.finditer(r"\(\s*(\w+)\s*:\s*[\w<>.?\s]+?\s*=\s*([^)]*)\)", text):
+            default = m.group(2)
+            if re.search(r"\breturn\b(?!@)", default):
+                line_no = text[: m.start()].count("\n") + 1
+                errors.append(
+                    f"{rel}:{line_no}: `return` used in the default value of "
+                    f"`{m.group(1)}` - Kotlin prohibits it; resolve the fallback "
+                    f"inside the function body")
+
+    # Sealed-type `when` exhaustiveness: a data class / data object subtype must be
+    # matched with `is`, and every subtype must appear when no `else` is present.
+    sealed = {}
+    for _rel, _text in sources.items():
+        for _m in re.finditer(r"sealed\s+(?:interface|class)\s+(\w+)", _text):
+            sealed.setdefault(_m.group(1), set())
+    for _rel, _text in sources.items():
+        for _m in re.finditer(
+            r"sealed\s+(?:interface|class)\s+(\w+)[^{]*\{(.*?)\n\s*\}", _text, re.S
+        ):
+            name, body = _m.group(1), _m.group(2)
+            # `data object` subtypes are matched by bare name; `class`/`data class`
+            # subtypes require an `is` type test.
+            objects = set(re.findall(r"data\s+object\s+(\w+)", body))
+            objects |= set(re.findall(r"\bobject\s+(\w+)\s*:", body))
+            classes = set(re.findall(r"data\s+class\s+(\w+)", body))
+            classes |= set(re.findall(r"\bclass\s+(\w+)\s*\(", body))
+            if objects or classes:
+                # Nested (indented) declarations are the ones referenced as
+                # `Owner.Sub`; top-level sealed types use bare subtype names.
+                nested = _m.start() > 0 and _text[_text.rfind("\n", 0, _m.start()) + 1:
+                                                  _m.start()].strip() != _text[
+                    _text.rfind("\n", 0, _m.start()) + 1: _m.start()].lstrip()
+                sealed[name] = (objects, classes)
+    for rel, text in sources.items():
+        for m in re.finditer(r"when\s*\(([^)]*)\)\s*\{", text):
+            subject = m.group(1)
+            depth, i = 1, m.end()
+            while i < len(text) and depth:
+                if text[i] == "{":
+                    depth += 1
+                elif text[i] == "}":
+                    depth -= 1
+                i += 1
+            block = text[m.end() : i - 1]
+            if re.search(r"\belse\s*->", block):
+                continue
+            for owner, (objects, classes) in sealed.items():
+                if not re.search(r"\b" + owner + r"\." + r"\w+", block):
+                    continue
+                line_no = text[: m.start()].count("\n") + 1
+                for sub in sorted(classes):
+                    # `is Owner.Sub` or `is Pkg.Owner.Sub` both count.
+                    has_is = re.search(
+                        r"\bis\s+[\w.]*\b" + owner + r"\." + sub + r"\b", block)
+                    # A bare (non-`is`) subclass reference in a branch condition.
+                    bare = re.search(
+                        r"(?<!is\s)(?<![\w.])\b" + owner + r"\." + sub + r"\b(?!\s*\()",
+                        block)
+                    if bare and not has_is:
+                        errors.append(
+                            f"{rel}:{line_no}: `{owner}.{sub}` needs `is` in a when "
+                            f"branch - it is a class, not an object")
+                    elif not has_is:
+                        errors.append(
+                            f"{rel}:{line_no}: when on {owner} does not handle "
+                            f"`{owner}.{sub}` and has no else branch")
+
+    # A fully-qualified call still needs the import: `androidx.compose.foundation
+    # .horizontalScroll(...)` resolved to a package reference, not the function.
+    for rel, text in sources.items():
+        for m in re.finditer(
+            r"\b(androidx\.[a-z0-9_.]+|com\.[a-z0-9_.]+|kotlinx\.[a-z0-9_.]+)\.(\w+)\s*\(",
+            text,
+        ):
+            fq_pkg, fn = m.group(1), m.group(2)
+            if not fn[0].isupper():
+                # function call: the import must name the function, not the package
+                wanted = f"import {fq_pkg}.{fn}"
+                if wanted not in text:
+                    line_no = text[: m.start()].count("\n") + 1
+                    errors.append(
+                        f"{rel}:{line_no}: calls `{fq_pkg}.{fn}(` without "
+                        f"`{wanted}` - a package reference is not callable")
+
     for rel, text in sources.items():
         imports = [line.strip() for line in text.splitlines() if line.startswith("import ")]
         seen_imports: set[str] = set()

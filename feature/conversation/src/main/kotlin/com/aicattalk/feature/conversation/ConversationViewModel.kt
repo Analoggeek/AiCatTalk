@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.delay
 
 enum class TalkPhase { IDLE, LISTENING_HUMAN, THINKING, PLAYING_CAT, LISTENING_CAT, ANALYSING_CAT, DONE }
 
@@ -289,7 +290,7 @@ class ConversationViewModel @Inject constructor(
                 tts.speak(spoken, settings.interpretationLanguage, settings.ttsSpeed)
             }
             if (_state.value.handsFree) {
-                kotlinx.coroutines.delay(600)
+                delay(600)
                 startHumanTurn()
             }
         }

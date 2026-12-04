@@ -151,10 +151,13 @@ class HumanToCatViewModel @Inject constructor(
         }
     }
 
-    fun playPlan(plan: CatIntentPlan = _state.value.plan ?: return) {
+    fun playPlan(plan: CatIntentPlan? = null) {
+        // `return` is not allowed inside a default argument, so the fallback is
+        // resolved in the body instead.
+        val resolved = plan ?: _state.value.plan ?: return
         viewModelScope.launch {
             _state.update { it.copy(isPlaying = true) }
-            val outcome = speakUseCase(plan, settings)
+            val outcome = speakUseCase(resolved, settings)
             _state.update {
                 it.copy(
                     isPlaying = false,

@@ -23,13 +23,14 @@ import com.aicattalk.core.designsystem.theme.CatTalkColors
 import com.aicattalk.core.designsystem.theme.CatTalkTheme
 import com.aicattalk.core.model.ThemeMode
 import com.aicattalk.core.model.UserSettings
+import androidx.compose.foundation.isSystemInDarkTheme
 
 @Composable
 fun CatTalkApp(state: AppUiState, onSettingsChanged: () -> Unit) {
     val dark = when (state.settings.themeMode) {
         ThemeMode.DARK -> true
         ThemeMode.LIGHT -> false
-        ThemeMode.SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
     CatTalkTheme(darkTheme = dark) {
         val navController = rememberNavController()

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -501,7 +502,9 @@ private fun LanguagePicker(
 
 @Composable
 private fun Modifier.horizontalScrollCompat(): Modifier =
-    this.then(androidx.compose.foundation.horizontalScroll(rememberScrollState()))
+    // `horizontalScroll` is a Modifier factory; `this.then(...)` is redundant and
+    // the fully-qualified call did not bring the symbol into scope.
+    this.horizontalScroll(rememberScrollState())
 
 @Composable
 private fun SliderRow(label: String, value: Float, onChange: (Float) -> Unit, valueLabel: String) {

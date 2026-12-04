@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
 import com.aicattalk.core.designsystem.theme.CatTalkColors
 import kotlin.math.abs
+import kotlinx.coroutines.delay
 
 /**
  * Live recording waveform.
@@ -114,7 +115,7 @@ fun ThinkingDots(modifier: Modifier = Modifier, tint: androidx.compose.ui.graphi
     LaunchedEffect(Unit) {
         var i = 0
         while (true) {
-            kotlinx.coroutines.delay(180)
+            delay(180)
             state.push(-30f + (i % 5) * 6f)
             i++
         }
