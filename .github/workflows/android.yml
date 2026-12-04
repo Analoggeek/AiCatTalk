@@ -28,8 +28,19 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v3
 
+      - name: Verify Gradle wrapper is present
+        # A missing gradlew makes every later step fail with exit 127 ("command not
+        # found"), which reads like a code error and wastes a full run.
+        run: |
+          test -x ./gradlew || { echo "gradlew missing or not executable"; exit 1; }
+          test -f gradle/wrapper/gradle-wrapper.jar || { echo "gradle-wrapper.jar missing"; exit 1; }
+          ./gradlew --version
+
       - name: Static sanity check (fast, no SDK needed)
         run: python3 tools/static_check.py
+
+      - name: Calibration gate (classifier vs 19 labelled clips)
+        run: python3 tools/calibrate_classifier.py
 
       - name: Unit tests (JVM)
         run: ./gradlew --no-daemon testDebugUnitTest --stacktrace
@@ -94,6 +105,10 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v3
+      - name: Verify Gradle wrapper is present
+        run: |
+          test -x ./gradlew || { echo "gradlew missing"; exit 1; }
+          test -f gradle/wrapper/gradle-wrapper.jar || { echo "gradle-wrapper.jar missing"; exit 1; }
       - name: Decode keystore
         run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > release.jks
       - name: Build signed release
