@@ -935,6 +935,57 @@ def main() -> int:
                         f"{rel}:{line_no}: calls `{fq_pkg}.{fn}(` without "
                         f"`{wanted}` - a package reference is not callable")
 
+    # A nullable parameter used as a non-null receiver inside the function body.
+    # `fun f(p: T?) { ... p.member ... }` only compiles where it was smart-cast, so
+    # any remaining use after a `?:` fallback is a real error.
+    for rel, text in sources.items():
+        for m in re.finditer(r"\bfun\s+(\w+)\s*\(([^)]*)\)", text):
+            params = m.group(2)
+            nullable = set(re.findall(r"(\w+)\s*:\s*[\w<>., ]+\?", params))
+            if not nullable:
+                continue
+            # function body
+            brace = text.find("{", m.end())
+            if brace < 0:
+                continue
+            depth, i = 1, brace + 1
+            while i < len(text) and depth:
+                if text[i] == "{":
+                    depth += 1
+                elif text[i] == "}":
+                    depth -= 1
+                i += 1
+            body = text[brace + 1 : i - 1]
+            # the parameter is reassigned to a non-null local if it appears as
+            # `val x = param ?: ...`
+            for name in nullable:
+                # Null checks that satisfy the compiler: elvis, isNullOr*,
+                # `if (x == null) return`, `x ?: return`, smart-cast `if (x != null)`.
+                null_checked = bool(
+                    re.search(r"\b" + name + r"\s*\?:", body)
+                    or re.search(r"\b" + name + r"\.(?:isNullOrEmpty|isNullOrBlank)\(\)", body)
+                    or re.search(r"\b" + name + r"\s*(?:!=|==)\s*null", body)
+                    or re.search(r"\b" + name + r"\s*\?:\s*return", body)
+                )
+                if re.search(r"\b" + name + r"\s*\?:", body):
+                    # resolved via elvis: uses of the bare name after that point are
+                    # still the nullable parameter, so flag them.
+                    for use in re.finditer(
+                        r"(?<![\w.])" + name + r"\s*\.\s*\w+", body[i - brace:] if False else body
+                    ):
+                        line_no = text[: brace + 1].count("\n") + body[: use.start()].count("\n") + 1
+                        errors.append(
+                            f"{rel}:{line_no}: `{name}` is nullable here; the elvis "
+                            f"fallback must be stored in a local and that local used")
+                        break
+                elif not null_checked:
+                    for use in re.finditer(r"(?<![\w.])" + name + r"\s*\.\s*\w+", body):
+                        line_no = text[: brace + 1].count("\n") + body[: use.start()].count("\n") + 1
+                        errors.append(
+                            f"{rel}:{line_no}: `{name}.` on a nullable parameter "
+                            f"with no null check in this function")
+                        break
+
     for rel, text in sources.items():
         imports = [line.strip() for line in text.splitlines() if line.startswith("import ")]
         seen_imports: set[str] = set()

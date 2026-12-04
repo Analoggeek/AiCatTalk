@@ -169,7 +169,7 @@ class HumanToCatViewModel @Inject constructor(
             // Language: the gloss is written in the interpretation language, so TTS
             // must use that one or it will mispronounce the text.
             _state.update { it.copy(isSpeaking = true) }
-            runCatching { tts.speak(plan.displayText, settings.interpretationLanguage, settings.ttsSpeed) }
+            runCatching { tts.speak(resolved.displayText, settings.interpretationLanguage, settings.ttsSpeed) }
             _state.update { it.copy(isSpeaking = false) }
         }
     }
