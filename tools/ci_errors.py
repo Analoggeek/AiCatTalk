@@ -82,6 +82,30 @@ def extract(log: str) -> list[str]:
     return found
 
 
+def from_junit_xml(paths) -> list[str]:
+    """Read JUnit XML and return one line per failure, with the assertion text."""
+    import glob as _glob
+    import xml.etree.ElementTree as ET
+
+    out: list[str] = []
+    files = []
+    for pattern in paths:
+        files.extend(_glob.glob(pattern, recursive=True))
+    for xml_path in sorted(set(files)):
+        try:
+            tree = ET.parse(xml_path)
+        except Exception:
+            continue
+        for case in tree.iter("testcase"):
+            for bad in list(case.findall("failure")) + list(case.findall("error")):
+                text = (bad.text or bad.get("message") or "").strip()
+                first = next((l for l in text.splitlines() if l.strip()), "")
+                out.append(
+                    f"{case.get('classname', '')}.{case.get('name', '')} :: {first[:260]}"
+                )
+    return out
+
+
 def main() -> int:
     if len(sys.argv) < 2:
         print("usage: ci_errors.py <logfile> [max]", file=sys.stderr)
@@ -94,7 +118,12 @@ def main() -> int:
         print(f"::error::could not read build log: {exc}")
         return 1
 
-    errors = extract(log)
+    # JUnit XML is far more precise than the log for test failures.
+    xml_errors = from_junit_xml([
+        "**/build/test-results/**/*.xml",
+        "**/build/outputs/androidTest-results/**/*.xml",
+    ])
+    errors = xml_errors + extract(log)
     if not errors:
         # Nothing matched: still emit something useful rather than a silent pass.
         tail = [l for l in log.splitlines() if l.strip()][-8:]
