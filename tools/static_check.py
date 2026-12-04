@@ -208,6 +208,31 @@ def check_string_resources() -> list[str]:
     problems = [f"R.string.{name} is used in code but not declared in res/values"
                 for name in sorted(used - declared)]
 
+    # Resource merging fails the build when two modules define the same string id
+    # and :app depends on both (e.g. a feature module and :app itself).
+    decl_count: dict[str, list[str]] = {}
+    for parent in ("app", "feature", "core", "data"):
+        base = os.path.join(root, parent)
+        if not os.path.isdir(base):
+            continue
+        for dirpath, _, files in os.walk(base):
+            if f"{os.sep}build{os.sep}" in dirpath:
+                continue
+            if not dirpath.endswith(os.path.join("res", "values")):
+                continue
+            for xml in files:
+                if not xml.endswith(".xml"):
+                    continue
+                full = os.path.join(dirpath, xml)
+                text = open(full, encoding="utf-8").read()
+                for name in _re.findall(r'<string\s+name="([^"]+)"', text):
+                    decl_count.setdefault(name, []).append(os.path.relpath(full, root))
+    for name, owners in sorted(decl_count.items()):
+        if len(owners) > 1:
+            problems.append(
+                f"string `{name}` is declared in {len(owners)} modules "
+                f"({', '.join(owners)}) - resource merging will fail")
+
     # Using `R.string.*` without importing some R means the symbol is unresolved.
     for parent in ("app", "feature", "core", "data", "domain"):
         base = os.path.join(root, parent)

@@ -7,8 +7,6 @@
     <string name="allow_microphone">Allow microphone</string>
     <string name="not_now">Not now</string>
     <string name="recording_indicator">Recording — tap stop when done</string>
-    <string name="disclaimer_interpretation">These are possible interpretations from sound patterns, not a translation. Cats do not speak a fixed language.</string>
-    <string name="disclaimer_medical">Cat Talk AI cannot diagnose health problems. If a sound worries you, consult a veterinarian.</string>
     <string name="disclaimer_not_trained_model">Signal analysis (no trained model)</string>
     <string name="disclaimer_low_confidence">Confidence is low — record again in a quieter moment</string>
     <string name="status_online">Online</string>
