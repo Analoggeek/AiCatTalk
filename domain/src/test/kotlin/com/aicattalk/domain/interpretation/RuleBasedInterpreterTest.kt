@@ -75,9 +75,18 @@ class RuleBasedInterpreterTest {
         // defensible readings.
         assertThat(r.mood).isAnyOf(CatMood.POSSIBLE_DISCOMFORT, CatMood.ATTENTION_SEEKING)
         assertThat(r.mood).isNotIn(listOf(CatMood.PLAYFUL, CatMood.RELAXED))
-        // Loud negative-arousal output must carry the "observe / vet" advice.
-        assertThat(r.isDistressFlagged).isTrue()
-        assertThat(r.veterinaryAdvice).isNotNull()
+        // Distress flags are tied to the mood that was actually reported, not to
+        // how loud the clip was: ATTENTION_SEEKING must not tell the owner to see a vet.
+        if (r.mood == CatMood.POSSIBLE_DISCOMFORT) {
+            assertThat(r.isDistressFlagged).isTrue()
+            assertThat(r.veterinaryAdvice).isNotNull()
+            assertThat(r.veterinaryAdvice!!.trim()).isNotEmpty()
+        } else {
+            assertThat(r.isDistressFlagged).isFalse()
+            assertThat(r.veterinaryAdvice).isNull()
+        }
+        // Either way the owner gets a concrete, harmless next step.
+        assertThat(r.suggestedAction.trim()).isNotEmpty()
     }
 
     @Test
@@ -152,6 +161,66 @@ class RuleBasedInterpreterTest {
                 assertThat(r.explanation.trim()).isNotEmpty()
                 // A missing profile must produce a grammatical sentence, not " may be…".
                 assertThat(r.interpretation!!.trimStart()).isEqualTo(r.interpretation)
+            }
+        }
+    }
+
+    @Test
+    fun `hinglish is Latin script, hindi is Devanagari`() {
+        val types = listOf(
+            CatSoundType.MEOW, CatSoundType.PURR, CatSoundType.HISS, CatSoundType.GROWL,
+            CatSoundType.CHIRP, CatSoundType.TRILL, CatSoundType.DISTRESS
+        )
+        fun hasDevanagari(t: String) = t.any { it in '\u0900'..'\u097F' }
+        for (type in types) {
+            val hindi = interpreter.interpret(
+                classification(type, 0.95f), features(), SupportedLanguage.HINDI
+            )
+            val hinglish = interpreter.interpret(
+                classification(type, 0.95f), features(), SupportedLanguage.HINGLISH
+            )
+            assertThat(hindi.interpretation).isNotNull()
+            assertThat(hinglish.interpretation).isNotNull()
+            // Hindi must be Devanagari; Hinglish must not be.
+            assertThat(hasDevanagari(hindi.interpretation!!)).isTrue()
+            assertThat(hasDevanagari(hinglish.interpretation!!)).isFalse()
+            assertThat(hasDevanagari(hindi.suggestedAction)).isTrue()
+            assertThat(hasDevanagari(hinglish.suggestedAction)).isFalse()
+            // And the two languages must not return identical text.
+            assertThat(hinglish.interpretation).isNotEqualTo(hindi.interpretation)
+        }
+    }
+
+    @Test
+    fun `every mood suggests a concrete next step in every language`() {
+        val types = listOf(
+            CatSoundType.MEOW, CatSoundType.PURR, CatSoundType.HISS, CatSoundType.GROWL,
+            CatSoundType.CHIRP, CatSoundType.TRILL, CatSoundType.DISTRESS
+        )
+        for (type in types) {
+            for (lang in SupportedLanguage.entries) {
+                val r = interpreter.interpret(classification(type, 0.95f), features(), lang)
+                val action = r.suggestedAction
+                assertThat(action.trim()).isNotEmpty()
+                assertThat(action.length).isAtLeast(15)
+                // Advice must stay observational: no dosing, no diagnosis.
+                val lower = action.lowercase()
+                assertThat(lower).doesNotContain(" mg")
+                assertThat(lower).doesNotContain("antibiotic")
+                assertThat(lower).doesNotContain("prescrib")
+            }
+        }
+    }
+
+    @Test
+    fun `discomfort always routes the owner towards a veterinarian`() {
+        for (lang in SupportedLanguage.entries) {
+            val r = interpreter.interpret(
+                classification(CatSoundType.DISTRESS, 0.95f), features(), lang
+            )
+            if (r.mood == CatMood.POSSIBLE_DISCOMFORT) {
+                assertThat(r.suggestedAction.lowercase())
+                    .containsMatch("vet|veterin|पशु|चिकित्स")
             }
         }
     }

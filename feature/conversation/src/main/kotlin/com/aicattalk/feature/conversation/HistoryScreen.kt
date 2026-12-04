@@ -42,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,6 +60,7 @@ import com.aicattalk.core.model.ConversationSummary
 import com.aicattalk.core.model.ConversationTurn
 import com.aicattalk.core.model.TurnDirection
 import java.io.File
+import com.aicattalk.feature.conversation.R
 
 @Composable
 fun HistoryScreen(
@@ -106,7 +108,7 @@ fun HistoryScreen(
             value = state.query,
             onValueChange = viewModel::onQueryChanged,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            placeholder = { Text("Search what you said or what we heard") },
+            placeholder = { Text(stringResource(R.string.history_search_hint)) },
             leadingIcon = { Icon(Icons.Rounded.Search, null, tint = CatTalkColors.InkLow) },
             shape = MaterialTheme.shapes.large,
             singleLine = true
@@ -177,8 +179,8 @@ fun HistoryScreen(
         val file = File(path)
         AlertDialog(
             onDismissRequest = viewModel::dismissExport,
-            title = { Text("Summary ready") },
-            text = { Text("Your conversation summary was written to a private app file. Share it if you like — it contains no audio and no personal identifiers.") },
+            title = { Text(stringResource(R.string.history_export_title)) },
+            text = { Text(stringResource(R.string.history_export_done)) },
             confirmButton = {
                 TextButton(onClick = {
                     runCatching {
@@ -202,8 +204,8 @@ fun HistoryScreen(
     if (confirmDeleteAll) {
         AlertDialog(
             onDismissRequest = { confirmDeleteAll = false },
-            title = { Text("Delete everything?") },
-            text = { Text("This permanently deletes all conversation history and every saved recording. It cannot be undone.") },
+            title = { Text(stringResource(R.string.history_delete_all_title)) },
+            text = { Text(stringResource(R.string.history_delete_all_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.deleteAll()

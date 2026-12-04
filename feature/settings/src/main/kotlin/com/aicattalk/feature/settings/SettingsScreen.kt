@@ -47,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -61,6 +62,7 @@ import com.aicattalk.core.designsystem.component.StatusPill
 import com.aicattalk.core.designsystem.theme.CatTalkColors
 import com.aicattalk.core.model.SupportedLanguage
 import com.aicattalk.core.model.ThemeMode
+import com.aicattalk.feature.settings.R
 
 @Composable
 fun SettingsScreen(
@@ -429,8 +431,8 @@ fun SettingsScreen(
     if (confirmDeleteAll) {
         AlertDialog(
             onDismissRequest = { confirmDeleteAll = false },
-            title = { Text("Delete all data?") },
-            text = { Text("All conversations, interpretations and saved recordings are permanently deleted. Your settings and API key are kept.") },
+            title = { Text(stringResource(R.string.settings_delete_all_title)) },
+            text = { Text(stringResource(R.string.settings_delete_all_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.deleteAllHistory()

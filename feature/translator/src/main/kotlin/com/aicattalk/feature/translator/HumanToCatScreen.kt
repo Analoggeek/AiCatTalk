@@ -46,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
@@ -65,6 +66,7 @@ import com.aicattalk.core.model.UserSettings
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
+import com.aicattalk.feature.translator.R
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
@@ -205,7 +207,7 @@ fun HumanToCatScreen(
             value = typed,
             onValueChange = { typed = it },
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Or type: “khaana do” / “let's play”") },
+            placeholder = { Text(stringResource(R.string.human_to_cat_examples)) },
             trailingIcon = {
                 IconButton(onClick = {
                     if (typed.isNotBlank()) {

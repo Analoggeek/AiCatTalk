@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_deleted_note">The profile is removed. Past conversations stay in your history but are no longer linked to this cat.</string>
+    <string name="profile_notes_hint">Known behaviour (e.g. meows at 7pm)</string>
+</resources>

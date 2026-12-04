@@ -39,6 +39,9 @@ dependencies {
     implementation(libs.tflite.runtime)
     implementation(libs.tflite.support)
     implementation(libs.hilt.android)
+    // @Inject is used directly; javax.inject only reaches us transitively through
+    // Hilt today, which is exactly the kind of declaration that breaks silently.
+    implementation(libs.javax.inject)
     ksp(libs.hilt.compiler)
 
     testImplementation(libs.junit4)

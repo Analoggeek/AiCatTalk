@@ -7,6 +7,8 @@ import com.aicattalk.core.model.AcousticFeatures
 import com.aicattalk.core.model.CatMood
 import com.aicattalk.core.model.CatProfile
 import com.aicattalk.core.model.CatSoundType
+import com.aicattalk.core.model.CloudUsage
+import com.aicattalk.core.model.SubscriptionTier
 import com.aicattalk.core.model.CatTalkError
 import com.aicattalk.core.model.ConversationTurn
 import com.aicattalk.core.model.InterpretationSource
@@ -161,8 +163,25 @@ class CatToHumanViewModel @Inject constructor(
                 preferCloud = settings.cloudAiEnabled,
                 recentContext = runCatching {
                     conversationRepository.lastTurns(3).firstOrNull()?.userText
-                }.getOrNull()
+                }.getOrNull(),
+                isPremium = settings.subscriptionTier == SubscriptionTier.PREMIUM,
+                // Roll an expired window over before reading it, so the cap cannot
+                // stay "used up" forever if the app is never opened for a month.
+                cloudUsageUsed = CloudUsage.usedInCurrentWindow(settings, System.currentTimeMillis()),
+                nowMillis = System.currentTimeMillis()
             )
+
+            // Charge only a call that actually reached the network, and charge it
+            // exactly once - the use case reports that per attempt.
+            if (result.cloudUsageCharged) {
+                settingsRepository.update { current ->
+                    val rolled = CloudUsage.recordUsage(current, System.currentTimeMillis())
+                    current.copy(
+                        usagePeriodStart = rolled.usagePeriodStart,
+                        responsesUsedThisMonth = rolled.responsesUsedThisMonth
+                    )
+                }
+            }
 
             // Save audio only when the user explicitly enabled it.
             val saved = audioStorage.saveRecording(
@@ -182,6 +201,9 @@ class CatToHumanViewModel @Inject constructor(
                     savedAudioPath = saved?.displayPath,
                     error = when {
                         result.interpretation.mood == CatMood.UNKNOWN -> CatTalkError.LowConfidence
+                        // The monthly cloud cap is not silent: the owner is told why the
+                        // reading is on-device, and how to remove the limit.
+                        result.cloudError == "quota_exhausted" -> CatTalkError.RateLimited
                         else -> null
                     }
                 )

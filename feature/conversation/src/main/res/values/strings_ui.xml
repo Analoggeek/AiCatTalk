@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_search_hint">Search what you said or what we heard</string>
+    <string name="history_export_title">Summary ready</string>
+    <string name="history_export_done">Your conversation summary was written to a private app file. Share it if you like — it contains no audio and no personal identifiers.</string>
+    <string name="history_delete_all_title">Delete everything?</string>
+    <string name="history_delete_all_body">This permanently deletes all conversation history and every saved recording. It cannot be undone.</string>
+</resources>

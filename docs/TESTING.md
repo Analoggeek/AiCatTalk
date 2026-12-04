@@ -36,13 +36,36 @@ environment without a compiler. It verifies:
 8. **catalogue ↔ assets**: every `SoundAsset` id has a file and the declared
    duration matches the WAV within 100 ms; no unreferenced clips;
 9. **resources and design tokens**: `R.string.*` ids exist, `CatTalkColors.*` and
-   `extras.*` fields exist, `.entries` is never called on a non-enum.
+   `extras.*` fields exist, `.entries` is never called on a non-enum;
+10. **design tokens**: every `CatTalkColors.X` exists in `Color.kt` and every
+    `extras.X` exists in `CatTalkExtraColors`;
+11. **duplicate imports** in a file (a hard Kotlin error);
+12. **undefined helper calls**: an assignment/return-position call such as
+    `suggestedAction(mood, lang)` with no `fun suggestedAction(` in the file, and
+    no matching import;
+13. **translation completeness**: every `tr(...)` in `RuleBasedInterpreter` has 10
+    arguments (9 real languages, no blank), Hindi is Devanagari, and **Hinglish is
+    Latin script** — a Devanagari Hinglish string means someone pasted the Hindi
+    argument;
+14. **declared dependencies**: a module that imports `androidx.work`, `Room`,
+    `Media3`, `Play Billing`, `Hilt`, `javax.inject`, `OkHttp` or TFLite must
+    declare it in its own `build.gradle.kts`. `implementation` dependencies are not
+    transitive on the compile classpath, so a module leaning on `:app`'s copy
+    compiles only by accident;
+15. **string resources across modules**: `R.string.*` ids are collected from *every*
+    module (a feature module cannot reference `:app`'s `R`), every file using
+    `R.string` imports an `R` class, and no `feature`/`core`/`data`/`domain` file
+    imports `com.aicattalk.app.R`.
 
 Each check was negative-tested by deliberately breaking the code: renaming a real
 symbol, injecting a bogus enum entry, using `SoundCategory.entries` on a class,
 removing a Gradle dependency, dropping `@Inject` from a bound class, adding a
-duplicate Hilt binding, editing a catalogue duration, deleting an asset path, and
-typo-ing both a string resource and a brand colour. All ten were caught. It cannot replace the
+duplicate Hilt binding, editing a catalogue duration, deleting an asset path,
+typo-ing both a string resource and a brand colour, duplicating an import, renaming
+the `suggestedAction` function (the real bug it was written for), copying a Hindi
+string into the Hinglish slot, deleting `:data`'s Billing and `:feature:home`'s
+`javax.inject` declarations, dropping a module's `R` import, and pointing a feature
+screen at `com.aicattalk.app.R`. All fifteen were caught. It cannot replace the
 compiler — it is a net, not a proof.
 
 ## Numerical verification performed in this environment

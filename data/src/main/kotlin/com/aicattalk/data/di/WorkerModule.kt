@@ -5,15 +5,14 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.aicattalk.data.worker.CleanupWorker
-import dagger.Module
-import dagger.Provides
-import dagger.hilt.InstallIn
-import dagger.hilt.android.qualifiers.ApplicationContext
-import dagger.hilt.components.SingletonComponent
 import java.util.concurrent.TimeUnit
 
-@Module
-@InstallIn(SingletonComponent::class)
+/**
+ * Not a Hilt module: nothing here is injected. It is the single place that owns
+ * the cleanup schedule, called once from [com.aicattalk.app.CatTalkApplication].
+ * Worker construction itself goes through `HiltWorkerFactory`, which the
+ * Application installs as WorkManager's Configuration.
+ */
 object WorkerModule {
 
     /** Scheduled once from the Application class. */

@@ -44,13 +44,39 @@ First complete implementation.
 - `CloudAiClient` for OpenAI-compatible endpoints: HTTPS-only, user-supplied key,
   strict schema validation, confidence clamping, medical-claim filtering.
 - `tools/static_check.py`: build-break checker covering imports, member access,
-  Gradle module dependencies, Hilt binding consistency and catalogue/asset parity.
+  Gradle module dependencies, **declared external dependencies**, **undefined helper
+  calls**, **duplicate imports**, Hilt binding consistency, catalogue/asset parity,
+  design tokens, **translation completeness** and **cross-module string resources**.
 - `tools/calibrate_classifier.py`: reference implementation of the feature
   extractor and scoring, used to calibrate against 19 labelled clips (19/19).
 - `tools/train_cat_classifier.py`: trains and exports a `.tflite` matching
   `Spectrogram.kt`, refusing to export a model that does not beat the
   majority-class baseline.
-- 22 test files (JVM + instrumented), a CI workflow, and a release script.
+- 24 test files (21 JVM + 3 instrumented), a CI workflow, and a release script.
+
+### Fixed before first release
+
+- `RuleBasedInterpreter.suggestedAction` was **called but never defined** — a hard
+  compile error in the most-used path. It now returns a localised, non-medical next
+  step for all 11 moods.
+- **Hinglish** returned Devanagari text. It now has its own Latin-script strings for
+  every interpretation, alternative, explanation and suggested action, and the Home
+  greeting uses "Namaste" rather than "नमस्ते" for Hinglish.
+- **Play Billing 7**: `enablePendingPurchases()` now takes the required
+  `PendingPurchasesParams`. Purchases are only reported as successful once
+  acknowledgement succeeds.
+- `:core:designsystem` exported the Play Billing SDK (unused) while `:data`, which
+  actually uses it, did not declare it. Billing now belongs to `:data` alone.
+- `:data` used WorkManager without declaring it; `WorkerModule` was annotated
+  `@Module` despite providing nothing, and is now a plain object.
+- `javax.inject` is declared explicitly in every module that imports it, rather than
+  arriving transitively through Hilt.
+- Nine user-facing screens had hardcoded English strings; these now live in each
+  module's `res/values`, and the Home disclaimer uses `disclaimer_interpretation`
+  plus `disclaimer_medical` instead of a literal.
+- The bright-meow test asserted distress and veterinary advice unconditionally,
+  though the computed mood is ATTENTION_SEEKING; the assertions are now tied to the
+  reported mood.
 
 ### Notes
 

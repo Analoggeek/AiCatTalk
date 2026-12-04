@@ -3,6 +3,7 @@ package com.aicattalk.domain.usecase
 import com.aicattalk.core.model.AcousticFeatures
 import com.aicattalk.core.model.CatMood
 import com.aicattalk.core.model.CatProfile
+import com.aicattalk.core.model.FreeTierLimits
 import com.aicattalk.core.model.InterpretationSource
 import com.aicattalk.core.model.MoodInterpretation
 import com.aicattalk.core.model.SoundClassification
@@ -41,7 +42,9 @@ class AnalyzeCatAudioUseCase @Inject constructor(
         val features: AcousticFeatures,
         val interpretation: MoodInterpretation,
         val cloudAttempted: Boolean,
-        val cloudError: String? = null
+        val cloudError: String? = null,
+        /** True when a cloud call was actually made and should be counted. */
+        val cloudUsageCharged: Boolean = false
     )
 
     suspend operator fun invoke(
@@ -52,7 +55,12 @@ class AnalyzeCatAudioUseCase @Inject constructor(
         recentMoods: List<CatMood>,
         cloudConsent: Boolean,
         preferCloud: Boolean,
-        recentContext: String? = null
+        recentContext: String? = null,
+        /** Tier, so the free monthly cloud cap can be applied. */
+        isPremium: Boolean = false,
+        /** Usage snapshot; the caller persists whatever [Result.cloudUsageCharged] says. */
+        cloudUsageUsed: Int = 0,
+        nowMillis: Long = System.currentTimeMillis()
     ): Result {
         val features = featureExtractor.extract(samples, sampleRate)
         val classification = classifier.classify(features, samples, sampleRate)
@@ -62,6 +70,14 @@ class AnalyzeCatAudioUseCase @Inject constructor(
 
         if (!preferCloud || !cloudConsent || !cloudClient.isConfigured) {
             return Result(classification, features, local, cloudAttempted = false)
+        }
+        // Free accounts get a fixed number of cloud refinements per 30-day window.
+        // Enforced here rather than in a screen, so every entry point obeys it.
+        if (!isPremium && cloudUsageUsed >= FreeTierLimits.CLOUD_RESPONSES_PER_MONTH) {
+            return Result(
+                classification, features, local, cloudAttempted = false,
+                cloudError = "quota_exhausted"
+            )
         }
         // Do not bother the cloud when we already know the audio is unclear.
         if (classification.soundType == com.aicattalk.core.model.CatSoundType.UNKNOWN ||
@@ -111,23 +127,27 @@ class AnalyzeCatAudioUseCase @Inject constructor(
                             veterinaryAdvice = local.veterinaryAdvice ?: validation.interpretation.veterinaryAdvice,
                             isDistressFlagged = local.isDistressFlagged || validation.interpretation.isDistressFlagged
                         ),
-                        cloudAttempted = true
+                        cloudAttempted = true, cloudUsageCharged = true
                     )
                     is AiResponseValidator.Result.Rejected -> Result(
                         classification, features, local, cloudAttempted = true,
-                        cloudError = "Model response rejected by validator: ${validation.reason}"
+                        cloudError = "Model response rejected by validator: ${validation.reason}",
+                        cloudUsageCharged = true
                     )
                 }
             }
             is AiInterpretationResponse.RateLimited -> Result(
-                classification, features, local, cloudAttempted = true, cloudError = "rate_limited"
+                classification, features, local, cloudAttempted = true,
+                cloudError = "rate_limited", cloudUsageCharged = true
             )
             is AiInterpretationResponse.Failure -> Result(
-                classification, features, local, cloudAttempted = true, cloudError = response.message
+                classification, features, local, cloudAttempted = true,
+                cloudError = response.message, cloudUsageCharged = true
             )
             AiInterpretationResponse.NotConfigured -> Result(classification, features, local, false)
             AiInterpretationResponse.InvalidPayload -> Result(
-                classification, features, local, cloudAttempted = true, cloudError = "invalid_payload"
+                classification, features, local, cloudAttempted = true,
+                cloudError = "invalid_payload", cloudUsageCharged = true
             )
             AiInterpretationResponse.Offline -> Result(
                 classification, features, local, cloudAttempted = true, cloudError = "offline"

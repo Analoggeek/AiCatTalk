@@ -7,6 +7,8 @@ import com.aicattalk.core.model.CatIntentPlan
 import com.aicattalk.core.model.CatMood
 import com.aicattalk.core.model.CatProfile
 import com.aicattalk.core.model.CatTalkError
+import com.aicattalk.core.model.CloudUsage
+import com.aicattalk.core.model.SubscriptionTier
 import com.aicattalk.core.model.ConversationTurn
 import com.aicattalk.core.model.InterpretationSource
 import com.aicattalk.core.model.InputMode
@@ -238,15 +240,32 @@ class ConversationViewModel @Inject constructor(
                 recentMoods = _state.value.turns.mapNotNull { t -> t.mood }.takeLast(3),
                 cloudConsent = settings.cloudConsentGranted,
                 preferCloud = settings.cloudAiEnabled,
-                recentContext = _state.value.turns.lastOrNull()?.userText
+                recentContext = _state.value.turns.lastOrNull()?.userText,
+                isPremium = settings.subscriptionTier == SubscriptionTier.PREMIUM,
+                cloudUsageUsed = CloudUsage.usedInCurrentWindow(
+                    settings, System.currentTimeMillis()
+                )
             )
+            if (analysis.cloudUsageCharged) {
+                settingsRepository.update { current ->
+                    val rolled = CloudUsage.recordUsage(current, System.currentTimeMillis())
+                    current.copy(
+                        usagePeriodStart = rolled.usagePeriodStart,
+                        responsesUsedThisMonth = rolled.responsesUsedThisMonth
+                    )
+                }
+            }
 
             _state.update {
                 it.copy(
                     phase = TalkPhase.DONE,
                     lastInterpretation = analysis.interpretation,
                     lastClassification = analysis.classification,
-                    error = if (analysis.interpretation.mood == CatMood.UNKNOWN) CatTalkError.LowConfidence else null
+                    error = when {
+                        analysis.interpretation.mood == CatMood.UNKNOWN -> CatTalkError.LowConfidence
+                        analysis.cloudError == "quota_exhausted" -> CatTalkError.RateLimited
+                        else -> null
+                    }
                 )
             }
 

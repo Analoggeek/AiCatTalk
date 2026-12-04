@@ -31,6 +31,9 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.hilt.navigation.compose)
     implementation(libs.hilt.android)
+    // @Inject is used directly; javax.inject only reaches us transitively through
+    // Hilt today, which is exactly the kind of declaration that breaks silently.
+    implementation(libs.javax.inject)
     ksp(libs.hilt.compiler)
     implementation(libs.kotlinx.coroutines.android)
 

@@ -2,6 +2,7 @@ package com.aicattalk.domain.usecase
 
 import com.aicattalk.core.model.AcousticFeatures
 import com.aicattalk.core.model.CatSoundType
+import com.aicattalk.core.model.FreeTierLimits
 import com.aicattalk.core.model.InterpretationSource
 import com.aicattalk.core.model.SoundClassification
 import com.aicattalk.core.model.SupportedLanguage
@@ -121,5 +122,58 @@ class AnalyzeCatAudioUseCaseTest {
         val result = uc(ShortArray(100), 44100, SupportedLanguage.ENGLISH, null, emptyList(), true, true)
         assertThat(ai.calls).isEqualTo(0)
         assertThat(result.interpretation.interpretation).isNull()
+    }
+
+    @Test
+    fun `the free cloud cap is enforced before any request is made`() = runTest {
+        val ai = StubAi(AiInterpretationResponse.Success(
+            soundType = "MEOW", possibleMood = "ATTENTION_SEEKING",
+            interpretation = "Your cat wants attention.",
+            confidence = 0.7f, alternative = null,
+            suggestedAction = "Spend a minute with your cat.", explanation = "Measured acoustics."
+        ))
+        val result = useCase(ai)(
+            ShortArray(100), 44100, SupportedLanguage.ENGLISH, null, emptyList(),
+            cloudConsent = true, preferCloud = true,
+            isPremium = false,
+            cloudUsageUsed = FreeTierLimits.CLOUD_RESPONSES_PER_MONTH
+        )
+        assertThat(ai.calls).isEqualTo(0)
+        assertThat(result.cloudAttempted).isFalse()
+        assertThat(result.cloudError).isEqualTo("quota_exhausted")
+        assertThat(result.cloudUsageCharged).isFalse()
+        assertThat(result.interpretation.source).isEqualTo(InterpretationSource.RULE_BASED)
+    }
+
+    @Test
+    fun `premium is never capped`() = runTest {
+        val ai = StubAi(AiInterpretationResponse.Failure(500, "boom"))
+        val result = useCase(ai)(
+            ShortArray(100), 44100, SupportedLanguage.ENGLISH, null, emptyList(),
+            cloudConsent = true, preferCloud = true,
+            isPremium = true,
+            cloudUsageUsed = FreeTierLimits.CLOUD_RESPONSES_PER_MONTH * 3
+        )
+        // Identical usage as the free-tier test above, but the call goes out.
+        assertThat(ai.calls).isEqualTo(1)
+        assertThat(result.cloudAttempted).isTrue()
+        assertThat(result.cloudError).isNotEqualTo("quota_exhausted")
+    }
+
+    @Test
+    fun `only a real network attempt is charged`() = runTest {
+        // Not configured: nothing left the device, so nothing is counted.
+        val offline = useCase(StubAi(AiInterpretationResponse.NotConfigured))(
+            ShortArray(100), 44100, SupportedLanguage.ENGLISH, null, emptyList(), true, true
+        )
+        assertThat(offline.cloudAttempted).isFalse()
+        assertThat(offline.cloudUsageCharged).isFalse()
+
+        // A failure is still a request the server sees, so it is charged.
+        val failing = useCase(StubAi(AiInterpretationResponse.Failure(500, "boom")))(
+            ShortArray(100), 44100, SupportedLanguage.ENGLISH, null, emptyList(), true, true
+        )
+        assertThat(failing.cloudAttempted).isTrue()
+        assertThat(failing.cloudUsageCharged).isTrue()
     }
 }

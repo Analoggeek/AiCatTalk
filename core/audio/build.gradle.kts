@@ -27,6 +27,9 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.common)
     implementation(libs.hilt.android)
+    // @Inject is used directly; javax.inject only reaches us transitively through
+    // Hilt today, which is exactly the kind of declaration that breaks silently.
+    implementation(libs.javax.inject)
     ksp(libs.hilt.compiler)
 
     testImplementation(libs.junit4)

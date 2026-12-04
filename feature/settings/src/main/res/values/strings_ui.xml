@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_delete_all_title">Delete all data?</string>
+    <string name="settings_delete_all_body">All conversations, interpretations and saved recordings are permanently deleted. Your settings and API key are kept.</string>
+</resources>

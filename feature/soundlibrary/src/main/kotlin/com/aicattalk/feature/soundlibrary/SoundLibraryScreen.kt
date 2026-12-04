@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -52,6 +53,7 @@ import com.aicattalk.core.designsystem.component.StatusPill
 import com.aicattalk.core.designsystem.theme.CatTalkColors
 import com.aicattalk.core.model.SoundAsset
 import com.aicattalk.core.model.UserSettings
+import com.aicattalk.feature.soundlibrary.R
 
 @Composable
 fun SoundLibraryScreen(
@@ -90,7 +92,7 @@ fun SoundLibraryScreen(
             value = state.query,
             onValueChange = viewModel::onQueryChanged,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            placeholder = { Text("Search meows, purrs, chirps…") },
+            placeholder = { Text(stringResource(R.string.sound_search_hint)) },
             leadingIcon = { Icon(Icons.Rounded.Search, null, tint = CatTalkColors.InkLow) },
             shape = MaterialTheme.shapes.large,
             singleLine = true
@@ -150,10 +152,10 @@ fun SoundLibraryScreen(
         if (missing == "premium") {
             AlertDialog(
                 onDismissRequest = viewModel::dismissMissing,
-                title = { Text("Premium category") },
-                text = { Text("The free plan includes the first three categories. Unlock all sounds and packs with Premium.") },
+                title = { Text(stringResource(R.string.sound_premium_title)) },
+                text = { Text(stringResource(R.string.sound_premium_body)) },
                 confirmButton = {
-                    TextButton(onClick = { viewModel.dismissMissing(); onUpgrade() }) { Text("See Premium") }
+                    TextButton(onClick = { viewModel.dismissMissing(); onUpgrade() }) { Text(stringResource(R.string.sound_see_premium)) }
                 },
                 dismissButton = { TextButton(onClick = viewModel::dismissMissing) { Text("Not now") } }
             )

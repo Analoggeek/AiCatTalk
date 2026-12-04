@@ -176,12 +176,21 @@ def check_string_resources() -> list[str]:
 
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     declared: set[str] = set()
-    values_dir = os.path.join(root, "app/src/main/res/values")
-    if os.path.isdir(values_dir):
-        for xml in os.listdir(values_dir):
-            if xml.endswith(".xml"):
-                text = open(os.path.join(values_dir, xml), encoding="utf-8").read()
-                declared |= set(_re.findall(r'<string\s+name="([^"]+)"', text))
+    # String resources can live in ANY module's res/values (a feature module may
+    # not reference :app's R class), so collect them all.
+    for parent in ("app", "feature", "core", "data", "domain"):
+        base = os.path.join(root, parent)
+        if not os.path.isdir(base):
+            continue
+        for dirpath, _, files in os.walk(base):
+            if f"{os.sep}build{os.sep}" in dirpath:
+                continue
+            if not dirpath.endswith(os.path.join("res", "values")):
+                continue
+            for xml in files:
+                if xml.endswith(".xml"):
+                    text = open(os.path.join(dirpath, xml), encoding="utf-8").read()
+                    declared |= set(_re.findall(r'<string\s+name="([^"]+)"', text))
 
     used: set[str] = set()
     for parent in ("app", "feature", "core", "data"):
@@ -198,6 +207,45 @@ def check_string_resources() -> list[str]:
 
     problems = [f"R.string.{name} is used in code but not declared in res/values"
                 for name in sorted(used - declared)]
+
+    # Using `R.string.*` without importing some R means the symbol is unresolved.
+    for parent in ("app", "feature", "core", "data", "domain"):
+        base = os.path.join(root, parent)
+        if not os.path.isdir(base):
+            continue
+        for dirpath, _, files in os.walk(base):
+            if f"{os.sep}build{os.sep}" in dirpath:
+                continue
+            for name in files:
+                if not name.endswith(".kt"):
+                    continue
+                path = os.path.join(dirpath, name)
+                text = open(path, encoding="utf-8").read()
+                if "R.string." not in text:
+                    continue
+                if not _re.search(r"^import \S+\.R$", text, _re.MULTILINE):
+                    rel = os.path.relpath(path, root)
+                    problems.append(
+                        f"{rel}: uses R.string but never imports an R class")
+
+    # A feature/core/data module may not import :app - that is a circular dependency
+    # and would not compile. String resources must live in the module that uses them.
+    for parent in ("feature", "core", "data", "domain"):
+        base = os.path.join(root, parent)
+        if not os.path.isdir(base):
+            continue
+        for dirpath, _, files in os.walk(base):
+            if f"{os.sep}build{os.sep}" in dirpath:
+                continue
+            for name in files:
+                if name.endswith(".kt"):
+                    path = os.path.join(dirpath, name)
+                    text = open(path, encoding="utf-8").read()
+                    if "import com.aicattalk.app.R" in text:
+                        rel = os.path.relpath(path, root)
+                        problems.append(
+                            f"{rel}: imports com.aicattalk.app.R, but {parent}/* "
+                            f"cannot depend on :app")
     return problems
 
 
@@ -514,6 +562,187 @@ def main() -> int:
     errors.extend(check_bindings_injectable())
     errors.extend(check_duplicate_bindings())
     errors.extend(check_design_tokens())
+
+    # Undefined local/private helper calls. `suggestedAction(mood, lang)` with no
+    # `fun suggestedAction(` anywhere in the file is a hard compile error, and import
+    # checking cannot see it. Restricted to names that are (a) lowercase, (b) not
+    # Kotlin keywords, (c) not imported into the file, and (d) used as a bare call.
+    KOTLIN_KEYWORDS = {
+        "if", "else", "when", "while", "for", "do", "try", "catch", "finally", "return",
+        "throw", "is", "as", "in", "out", "by", "init", "constructor", "super", "this",
+        "object", "class", "interface", "fun", "val", "var", "typealias", "when",
+        "typeof", "suspend", "inline", "reified", "crossinline", "noinline",
+    }
+    KOTLIN_BUILTINS = {
+        "emptyList", "listOf", "mapOf", "setOf", "arrayOf", "mutableListOf",
+        "mutableMapOf", "mutableSetOf", "listOfNotNull", "emptyMap", "emptySet",
+        "arrayListOf", "hashMapOf", "linkedMapOf", "sequenceOf", "intArrayOf",
+        "floatArrayOf", "shortArrayOf", "doubleArrayOf", "booleanArrayOf", "byteArrayOf",
+        "buildList", "buildMap", "buildSet", "buildString", "content", "require",
+        "check", "requireNotNull", "checkNotNull", "error", "TODO", "println", "print",
+        "runCatching", "lazy", "repeat", "synchronized", "remember", "rememberSaveable",
+        "hiltViewModel", "viewModel", "stringResource", "getString", "colorResource",
+        "dimensionResource", "painterResource", "vectorResource", "animateFloatAsState",
+        "animateColorAsState", "animateDpAsState", "rememberScrollState", "rememberLazyListState",
+        "rememberCoroutineScope", "LaunchedEffect", "DisposableEffect", "SideEffect",
+        "derivedStateOf", "produceState", "collectAsState", "collectAsStateWithLifecycle",
+        "mutableStateOf", "mutableIntStateOf", "mutableFloatStateOf", "rememberUpdatedState",
+        "withContext", "withTimeout", "withTimeoutOrNull", "async", "launch", "delay",
+        "flowOf", "channelFlow", "callbackFlow", "supervisorScope", "coroutineScope",
+        "measureTimeMillis", "compareValues", "compareBy", "Comparator", "data",
+        "runBlocking", "launchWhenStarted", "awaitCancellation", "retryWhen",
+        "minOf", "maxOf", "abs", "sqrt", "pow", "round", "floor", "ceil", "exp", "ln",
+        "log", "log10", "atan2", "hypot", "coerceIn", "coerceAtLeast", "coerceAtMost",
+        "charArrayOf", "lazyOf", "arrayOfNulls", "emptyArray", "mutableStateListOf",
+        "rememberMutableStateListOf", "rememberLazyGridState", "Snap", "lerp",
+    }
+    for rel, text in sources.items():
+        defined = set(re.findall(r"\bfun\s+(?:<[^>]*>\s*)?(\w+)\s*\(", text))
+        defined |= set(re.findall(r"\bval\s+(\w+)\s*(?::[^=\n]+)?=\s*\{", text))
+        candidate_params = set(re.findall(r"\b(\w+)\s*:\s*[\w<>?, .()\[\]]+\s*[,)=]", text))
+        imported = {line.strip().rsplit(".", 1)[-1].strip("*; ")
+                    for line in text.splitlines() if line.startswith("import ")}
+        # local vals/params that hold functions or are lambdas taking one arg
+        assigned = set(re.findall(r"\b(?:val|var)\s+(\w+)\s*[:=]", text))
+        for m in re.finditer(r"(?<![.\w])([a-z][A-Za-z0-9_]*)\s*\(", text):
+            name = m.group(1)
+            if (name in defined or name in KOTLIN_KEYWORDS or name in KOTLIN_BUILTINS
+                    or name in imported or name in candidate_params or name in assigned):
+                continue
+            line_start = text.rfind("\n", 0, m.start()) + 1
+            prefix = text[line_start:m.start()].strip()
+            if prefix.startswith(("fun ", "class ", "object ", "interface ", "@", "//", "*", "import ", "package ")):
+                continue
+            if prefix.rstrip().endswith(("fun", "val", "var", "override", "private", "internal", "public")):
+                continue
+            # Skip chained calls whose receiver sits on the previous line
+            # (`.putExtra(`, `.addFlags(`), which look bare after a newline.
+            j = m.start() - 1
+            while j >= 0 and text[j] in " \t\r\n":
+                j -= 1
+            if j >= 0 and text[j] == ".":
+                continue
+            # Only report bare statement-position calls (`= helper(`, `return helper(`,
+            # or the call opening a line) to keep this low-noise.
+            # Assignment / return position only. This is where a missing helper is
+            # genuinely a compile error and where receiver-scoped builders (`with(..)`,
+            # `NavHost`, `apply`) cannot produce bare calls, so false positives are rare.
+            stripped = prefix.rstrip()
+            eq_prefix = stripped.endswith("=") and not stripped.endswith(("==", "!=", "<=", ">="))
+            if not (eq_prefix or stripped.endswith(("return", "->"))):
+                continue
+            errors.append(
+                f"{rel}: `{name}(` is called but neither declared in this file nor imported")
+
+    # Localisation completeness in RuleBasedInterpreter.tr(...).
+    # tr() takes 9 real translations (en, hi, hinglish, es, fr, de, ja, zh, ar).
+    # Hinglish must be Latin script - a Devanagari string there means someone
+    # copied the Hindi argument, which is exactly the bug this catches.
+    interp = next((t for r, t in sources.items()
+                   if r.endswith("interpretation/RuleBasedInterpreter.kt")), None)
+    if interp:
+        def _split_call(text, i0):
+            depth, i = 0, i0
+            starts = [i0 + 1]
+            in_str = esc = False
+            while i < len(text):
+                c = text[i]
+                if in_str:
+                    if esc: esc = False
+                    elif c == "\\": esc = True
+                    elif c == '"': in_str = False
+                elif c == '"': in_str = True
+                elif c in "([{": depth += 1
+                elif c in ")]}":
+                    depth -= 1
+                    if depth == 0: return starts, i
+                elif c == "," and depth == 1: starts.append(i + 1)
+                i += 1
+            return starts, len(text)
+
+        for m in re.finditer(r"tr\(\s*lang,", interp):
+            starts, close = _split_call(interp, interp.index("(", m.start()))
+            if len(starts) != 10:
+                errors.append(
+                    f"RuleBasedInterpreter.kt: tr(...) at offset {m.start()} has "
+                    f"{len(starts)} args, expected 10 (lang + 9 translations)")
+                continue
+            bounds = starts[1:] + [close]
+            args = [
+                "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', interp[starts[k]:bounds[k]]))
+                for k in range(10)
+            ]
+            en, hi, hinglish = args[1], args[2], args[3]
+            if not (en.strip() and hi.strip() and hinglish.strip()):
+                errors.append(f"RuleBasedInterpreter.kt: empty translation for `{en[:40]}`")
+                continue
+            if any("\u0900" <= ch <= "\u097F" for ch in hinglish):
+                errors.append(
+                    f"RuleBasedInterpreter.kt: Hinglish string contains Devanagari "
+                    f"(`{hinglish[:40]}`) - Hinglish is Latin script")
+            if not all(a.strip() for a in args[1:]):
+                errors.append(f"RuleBasedInterpreter.kt: blank language for `{en[:40]}`")
+
+    for rel, text in sources.items():
+        imports = [line.strip() for line in text.splitlines() if line.startswith("import ")]
+        seen_imports: set[str] = set()
+        for imp in imports:
+            if imp in seen_imports:
+                errors.append(f"{rel}: duplicate import `{imp}`")
+            seen_imports.add(imp)
+
+    # External-library usage must be declared in that module's build.gradle.kts.
+    # Android Gradle does not put project dependencies on the compile classpath
+    # transitively for `implementation`, so using e.g. WorkManager from :data while
+    # only :app declares it is a compile error that no import check can see.
+    # Values are substrings matched against the module's build.gradle.kts, so they
+    # follow the version-catalogue alias rather than the Maven coordinate.
+    EXTERNAL_PACKAGES = {
+        "androidx.work": "work",
+        "androidx.hilt.work": "androidx.hilt.work",
+        "androidx.room": "androidx.room",
+        "androidx.media3": "androidx.media3",
+        "com.android.billingclient": "billing",
+        "dagger.hilt": "hilt",
+        "javax.inject": "javax.inject",
+        "com.squareup.okhttp3": "okhttp",
+        "org.json": "org.json",
+        "com.google.ai.client.generativeai": "generativeai",
+        "org.tensorflow.lite": "tflite",
+    }
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for mod in ("app", "data", "domain", "core", "feature"):
+        base = os.path.join(repo_root, mod)
+        if not os.path.isdir(base):
+            continue
+        for dirpath, _, files in os.walk(base):
+            if f"{os.sep}build{os.sep}" in dirpath or f"{os.sep}src{os.sep}test" in dirpath:
+                continue
+            for name in files:
+                if not name.endswith(".kt"):
+                    continue
+                path = os.path.join(dirpath, name)
+                # which gradle module owns this file
+                _p = os.path.dirname(path)
+                gradle = None
+                while _p and len(_p) > len(repo_root):
+                    candidate = os.path.join(_p, "build.gradle.kts")
+                    if os.path.isfile(candidate):
+                        gradle = candidate
+                        break
+                    _p = os.path.dirname(_p)
+                if not gradle:
+                    continue
+                gradle_text = open(gradle, encoding="utf-8").read()
+                text = open(path, encoding="utf-8").read()
+                for pkg, token in EXTERNAL_PACKAGES.items():
+                    if f"import {pkg}" not in text:
+                        continue
+                    if token not in gradle_text:
+                        rel = os.path.relpath(path, repo_root)
+                        gmod = os.path.relpath(gradle, repo_root)
+                        errors.append(
+                            f"{rel}: imports {pkg} but {gmod} does not declare it")
 
     print(f"scanned {len(sources)} Kotlin files, {len(types)} types, {len(members)} member sets")
     for w in warnings:

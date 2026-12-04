@@ -44,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,6 +61,7 @@ import com.aicattalk.core.designsystem.component.MetaChip
 import com.aicattalk.core.designsystem.theme.CatTalkColors
 import com.aicattalk.core.model.CatProfile
 import com.aicattalk.core.model.CatVocalization
+import com.aicattalk.feature.catprofile.R
 
 @Composable
 fun CatProfileScreen(
@@ -158,7 +160,7 @@ fun CatProfileScreen(
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
             title = { Text("Delete ${profile.name}?") },
-            text = { Text("The profile is removed. Past conversations stay in your history but are no longer linked to this cat.") },
+            text = { Text(stringResource(R.string.profile_deleted_note)) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.delete(profile)
@@ -317,7 +319,7 @@ private fun ProfileEditorDialog(
                 OutlinedTextField(
                     value = editor.knownBehavior,
                     onValueChange = { v -> onUpdate { it.copy(knownBehavior = v.take(200)) } },
-                    label = { Text("Known behaviour (e.g. meows at 7pm)") },
+                    label = { Text(stringResource(R.string.profile_notes_hint)) },
                     modifier = Modifier.fillMaxWidth(),
                     maxLines = 2
                 )

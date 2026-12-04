@@ -3,6 +3,7 @@ package com.aicattalk.data.billing
 import android.app.Activity
 import android.content.Context
 import android.util.Log
+import com.aicattalk.core.model.CloudUsage
 import com.aicattalk.core.model.SubscriptionTier
 import com.aicattalk.domain.repository.BillingProduct
 import com.aicattalk.domain.repository.SettingsRepository
@@ -15,6 +16,7 @@ import com.android.billingclient.api.BillingClientStateListener
 import com.android.billingclient.api.BillingFlowParams
 import com.android.billingclient.api.BillingResult
 import com.android.billingclient.api.ProductDetails
+import com.android.billingclient.api.PendingPurchasesParams
 import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.PurchasesUpdatedListener
 import com.android.billingclient.api.QueryProductDetailsParams
@@ -69,7 +71,13 @@ class BillingRepositoryImpl @Inject constructor(
 
         val billing = BillingClient.newBuilder(context)
             .setListener(this)
-            .enablePendingPurchases()
+            // Billing 7 requires explicit opt-in for pending purchases; one-time
+            // products must be listed separately or the builder throws.
+            .enablePendingPurchases(
+                PendingPurchasesParams.newBuilder()
+                    .enableOneTimeProducts()
+                    .build()
+            )
             .build()
         client = billing
         return if (waitForConnection(billing)) billing else null
@@ -105,8 +113,7 @@ class BillingRepositoryImpl @Inject constructor(
                         var premium = false
                         for (purchase in purchases) {
                             if (purchase.purchaseState == Purchase.PurchaseState.PURCHASED) {
-                                acknowledge(purchase)
-                                premium = true
+                                if (acknowledge(purchase)) premium = true
                             }
                         }
                         if (premium) {
@@ -134,6 +141,9 @@ class BillingRepositoryImpl @Inject constructor(
     }
 
     override suspend fun currentState(): SubscriptionState = _state.value
+
+    /** True only after Play answered a product query; the UI uses this to explain. */
+    val productsLoaded: Boolean get() = productDetailsCache.isNotEmpty()
 
     override suspend fun queryProducts(): List<BillingProduct> {
         val billing = ensureClient() ?: return emptyList()
@@ -277,12 +287,16 @@ class BillingRepositoryImpl @Inject constructor(
     }
 
     override suspend fun consumeMonthlyUsage() {
-        val settings = settingsRepository.current()
+        // One definition of the 30-day window lives in core:model (CloudUsage), so the
+        // screenshot in the paywall and the actual reset can never disagree.
         val now = System.currentTimeMillis()
-        val periodMs = 30L * 24 * 60 * 60 * 1000
-        val newPeriod = if (now - settings.usagePeriodStart > periodMs) now else settings.usagePeriodStart
-        val usage = if (newPeriod != settings.usagePeriodStart) 1 else settings.responsesUsedThisMonth + 1
-        settingsRepository.update { it.copy(usagePeriodStart = newPeriod, responsesUsedThisMonth = usage) }
+        val next = CloudUsage.recordUsage(settingsRepository.current(), now)
+        settingsRepository.update { s ->
+            s.copy(
+                usagePeriodStart = next.usagePeriodStart,
+                responsesUsedThisMonth = next.responsesUsedThisMonth
+            )
+        }
     }
 
     private fun describe(result: BillingResult): String =

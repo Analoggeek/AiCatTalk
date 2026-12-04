@@ -39,6 +39,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.aicattalk.feature.home.R
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -382,8 +384,8 @@ fun HomeScreen(
 
         Spacer(Modifier.height(20.dp))
         Text(
-            "Possible interpretations, not translations. Cat vocalisations are not a fixed language, " +
-                "and Cat Talk AI cannot diagnose health problems.",
+            text = stringResource(R.string.disclaimer_interpretation) + " " +
+                stringResource(R.string.disclaimer_medical),
             style = MaterialTheme.typography.labelSmall,
             color = CatTalkColors.InkLow
         )
@@ -392,7 +394,9 @@ fun HomeScreen(
 }
 
 private fun greetingFor(language: SupportedLanguage): String = when (language) {
-    SupportedLanguage.HINDI, SupportedLanguage.HINGLISH -> "नमस्ते 👋"
+    // Hinglish readers use Latin script, so the greeting must not be Devanagari.
+    SupportedLanguage.HINDI -> "नमस्ते 👋"
+    SupportedLanguage.HINGLISH -> "Namaste 👋"
     SupportedLanguage.SPANISH -> "Hola 👋"
     SupportedLanguage.FRENCH -> "Bonjour 👋"
     SupportedLanguage.GERMAN -> "Hallo 👋"
