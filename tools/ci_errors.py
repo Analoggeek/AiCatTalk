@@ -24,6 +24,10 @@ PATTERNS = [
     re.compile(r"^\s*(?P<msg>Cause: .*)$"),
     re.compile(r"^(?P<loc>\S+?\.[a-zA-Z]+:\d+).*?(?P<msg>[Aa]ssertionError.*)$"),
     re.compile(r"^\s*(?P<msg>Execution failed for task '[^']+'\.?)$"),
+    # aapt2 / AGP resource failures
+    re.compile(r"^(?P<msg>.*(?:Android resource .*|resource .* not found|"
+               r"Duplicate resources|Duplicate value for resource).*)$"),
+    re.compile(r"^(?P<loc>\S+\.xml:\d+).*?(?P<msg>.*(?:error|Error).*)$"),
     re.compile(r"^(?P<msg>.*\bFAILED\b.*)$"),
 ]
 
@@ -98,12 +102,24 @@ def main() -> int:
         print(f"::error::{entry}")
     print(f"({len(errors)} distinct problem line(s); showing {min(limit, len(errors))})")
 
+    # Emit the final lines too: annotations are the only channel that survives a
+    # blocked log download, and AGP always ends with the useful part.
+    tail = [l.strip() for l in log.splitlines() if l.strip()][-12:]
+    for line in tail:
+        print(f"::error::TAIL {clean(line)}")
+
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary_path:
         with open(summary_path, "a", encoding="utf-8") as fh:
             fh.write("### Build problems\n\n")
             for entry in errors[:60]:
                 fh.write(f"- `{entry}`\n")
+            # The raw tail is the safety net: if the patterns above miss the real
+            # cause, at least the final lines (which AGP always prints) are visible.
+            fh.write("\n### Last 40 log lines\n\n```\n")
+            for line in log.splitlines()[-40:]:
+                fh.write(line.rstrip()[:400] + "\n")
+            fh.write("```\n")
     return 1
 
 
