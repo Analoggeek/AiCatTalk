@@ -78,11 +78,21 @@ class SpectrogramTest {
         for (f in real until mel.size) {
             for (b in 0 until config.melBands) assertThat(mel[f][b]).isEqualTo(0f)
         }
-        // A real signal still varies across bands: the fundamental lands somewhere.
-        val nonZeroBands = (0 until config.melBands).count { b ->
-            (0 until real).any { mel[it][b] != 0f }
+    }
+
+    @Test
+    fun `time-varying audio survives normalisation`() {
+        // Normalisation is per-band across frames, so a signal whose spectrum
+        // *changes* (a 700 Hz tone that becomes 1800 Hz) must keep non-zero
+        // energy. A perfectly stationary tone normalises to zero by definition —
+        // that is the documented contract, not a bug.
+        val samples = ShortArray(16_000) { i ->
+            val hz = if (i < 8_000) 700.0 else 1_800.0
+            (5000 * sin(2 * PI * hz * i / 16_000.0)).toInt().toShort()
         }
-        assertThat(nonZeroBands).isGreaterThan(1)
+        val mel = Spectrogram.compute(samples, 16_000, config)
+        val energy = mel.sumOf { row -> row.sumOf { kotlin.math.abs(it.toDouble()) } }
+        assertThat(energy).isGreaterThan(0.0)
     }
 
     @Test

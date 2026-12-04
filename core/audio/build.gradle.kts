@@ -19,7 +19,7 @@ android {
     // another module's assets, and copying 19 WAVs would let them drift.
     sourceSets {
         getByName("test") {
-            resources.srcDirs("src/test/resources", "../app/src/main/assets")
+            resources.srcDirs("src/test/resources", "../../app/src/main/assets")
         }
     }
     testOptions { unitTests.isIncludeAndroidResources = true }
