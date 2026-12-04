@@ -98,10 +98,13 @@ def from_junit_xml(paths) -> list[str]:
             continue
         for case in tree.iter("testcase"):
             for bad in list(case.findall("failure")) + list(case.findall("error")):
-                text = (bad.text or bad.get("message") or "").strip()
-                first = next((l for l in text.splitlines() if l.strip()), "")
+                text = (bad.text or "") + "\n" + (bad.get("message") or "")
+                # Assertion frameworks print expected/actual on their own lines,
+                # so a single line is not enough — fold the head of the trace.
+                lines = [l.strip() for l in text.splitlines() if l.strip()]
+                detail = " | ".join(lines[:5])[:520]
                 out.append(
-                    f"{case.get('classname', '')}.{case.get('name', '')} :: {first[:260]}"
+                    f"{case.get('classname', '')}.{case.get('name', '')} :: {detail}"
                 )
     return out
 

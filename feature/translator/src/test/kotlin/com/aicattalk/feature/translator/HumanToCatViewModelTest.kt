@@ -197,8 +197,13 @@ class HumanToCatViewModelTest {
             assertThat(state.error).isNull()
             assertThat(state.isProcessing).isFalse()
             assertThat(state.isPlaying).isFalse()
+            // PLAY is a two-vocalisation recipe (excited chirp → playful meow), so a
+            // single typed sentence yields ONE sequence containing every clip.
             assertThat(player.sequences).hasSize(1)
-            assertThat(state.playedAssets).hasSize(1)
+            val planned = state.plan?.vocalizations.orEmpty()
+            assertThat(planned).isNotEmpty()
+            assertThat(player.sequences.single()).hasSize(planned.size)
+            assertThat(state.playedAssets).hasSize(planned.size)
             assertThat(tts.spoken).hasSize(1)
             assertThat(conversations.saved).hasSize(1)
             assertThat(conversations.saved.first().userText).isEqualTo("let's play")
