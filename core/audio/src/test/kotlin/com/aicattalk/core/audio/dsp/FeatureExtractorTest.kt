@@ -49,11 +49,12 @@ class FeatureExtractorTest {
     fun `burst counter finds repeated pulses`() {
         val one = tone(600.0, 0.25)
         val gap = silence(0.12)
-        val signal = ShortArray(one.size * 3 + gap.size * 3) { -1 }.also {
+        // copyInto needs the destination array, not the repeat index.
+        val signal = ShortArray(one.size * 3 + gap.size * 3).also { dest ->
             var pos = 0
             repeat(3) {
-                one.copyInto(it, pos); pos += one.size
-                gap.copyInto(it, pos); pos += gap.size
+                one.copyInto(dest, pos); pos += one.size
+                gap.copyInto(dest, pos); pos += gap.size
             }
         }
         val features = extractor.extract(signal, sampleRate)

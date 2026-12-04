@@ -986,6 +986,17 @@ def main() -> int:
                             f"with no null check in this function")
                         break
 
+    # X.copyInto(...) requires the destination ARRAY. A common slip is passing the
+    # lambda's index (`repeat(3) { one.copyInto(it, pos) }`), which is an Int.
+    for rel, text in sources.items():
+        if ".copyInto(" not in text:
+            continue
+        for m in re.finditer(r"\bcopyInto\(\s*(it|index|i)\s*,", text):
+            line_no = text[: m.start()].count("\n") + 1
+            errors.append(
+                f"{rel}:{line_no}: copyInto needs the destination array, got "
+                f"`{m.group(1)}` (an index)")
+
     for rel, text in sources.items():
         imports = [line.strip() for line in text.splitlines() if line.startswith("import ")]
         seen_imports: set[str] = set()

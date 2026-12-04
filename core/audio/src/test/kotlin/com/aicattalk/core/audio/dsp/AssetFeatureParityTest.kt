@@ -84,11 +84,11 @@ class AssetFeatureParityTest {
     private companion object {
         // Values from tools/calibrate_classifier.py over the same assets.
         val REFERENCE = mapOf(
-            "meow_short_1.wav" to Ref(549, 580, 0.112f, 1013f, 1.00f),
-            "meow_long_1.wav" to Ref(1449, 538, 0.102f, 1021f, 1.00f),
-            "chirp_1.wav" to Ref(319, 1225, 0.093f, 1275f, 0.84f),
-            "purr_happy_1.wav" to Ref(3000, 1378, 0.133f, 537f, 0.02f),
-            "distress_1.wav" to Ref(1699, 1103, 0.224f, 2742f, 0.98f)
+            "meow_short_1.wav" to Ref(549L, 580f, 0.112f, 1013f, 1.00f),
+            "meow_long_1.wav" to Ref(1449L, 538f, 0.102f, 1021f, 1.00f),
+            "chirp_1.wav" to Ref(319L, 1225f, 0.093f, 1275f, 0.84f),
+            "purr_happy_1.wav" to Ref(3000L, 1378f, 0.133f, 537f, 0.02f),
+            "distress_1.wav" to Ref(1699L, 1103f, 0.224f, 2742f, 0.98f)
         )
     }
 }
