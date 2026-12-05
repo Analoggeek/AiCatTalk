@@ -3,6 +3,7 @@ name: Android CI
 on:
   push:
     branches: [ main, 'arena/**' ]
+    tags: [ 'v*' ]
   pull_request:
   workflow_dispatch:
 
@@ -216,3 +217,60 @@ jobs:
       - name: Report release problems
         if: failure()
         run: python3 tools/ci_errors.py /tmp/release.log || true
+
+  publish:
+    name: Publish installable APK
+    runs-on: ubuntu-latest
+    # A tag is the release signal. No keystore is involved: this publishes the
+    # debug-signed APK, which Android accepts for sideloading but Play rejects —
+    # that is a deliberate trade-off so a build can be handed to testers without
+    # a signing key. See docs/RELEASE.md.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the APK built by the build job
+        uses: actions/download-artifact@v4
+        with:
+          name: cattalk-debug-apk
+          path: dist
+
+      - name: Rename and describe the artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=$(find dist -name '*.apk' | head -1)
+          version="${GITHUB_REF_NAME#v}"
+          out="CAT-TALK-AI-${version}-debug.apk"
+          cp "$apk" "$out"
+          ls -lh "$out"
+          # The badge must be impossible to miss on the release page.
+          printf '%s\n' \
+            "Installable build of CAT TALK AI ${version}." \
+            "" \
+            "**This APK is debug-signed.** Android will install it (you may need" \
+            "to allow installation from unknown sources), but the Play Store" \
+            "will not accept it. A Play-ready signed bundle requires a keystore;" \
+            "see docs/RELEASE.md." \
+            "" \
+            "Built from ${GITHUB_SHA} by Android CI, after the static check, the" \
+            "calibration gate, the unit tests, lint, and the instrumented tests" \
+            "on an API 34 emulator all passed." \
+            > notes.md
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          # --verify-tag stops a typo from creating a tag-less release.
+          gh release create "$GITHUB_REF_NAME" \
+            "CAT-TALK-AI-${version}-debug.apk" \
+            --title "CAT TALK AI ${version}" \
+            --notes-file notes.md \
+            --verify-tag

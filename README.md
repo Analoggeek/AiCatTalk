@@ -66,6 +66,11 @@ CI (`.github/workflows/android.yml`) runs the static checker, the 19-clip
 calibration gate, unit tests, `assembleDebug`, lint and instrumented tests on an
 API 34 emulator, and uploads the debug APK as a build artifact. The last full
 run is green and produced a 31 MB `cattalk-debug-apk`. See [`docs/BUILD.md`](docs/BUILD.md) and
+run is green and produced a 31 MB `cattalk-debug-apk`.
+
+Pushing a `v*` tag publishes that APK as a GitHub Release, so there is an
+installable build without needing a signing key. A Play Store bundle does need
+one — see [`docs/RELEASE.md`](docs/RELEASE.md). See [`docs/BUILD.md`](docs/BUILD.md) and
 [`docs/SIGNING.md`](docs/SIGNING.md).
 
 ## Documentation

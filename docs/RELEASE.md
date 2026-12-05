@@ -4,6 +4,32 @@
 lints it, and proves the R8 release build on every push. What remains is
 **signing**: a signed Play bundle needs a keystore, and that key is the one
 artifact that must never be committed.
+lints it, and proves the R8 release build on every push.
+
+There are two different things people call "releasing", and only one of them
+needs a key:
+
+| Goal | Needs a keystore? | How |
+|---|---|---|
+| **Installable build for testers/users** | no | push a `v*` tag |
+| **Play Store bundle** | **yes** | Option A or B below |
+
+## Installable release (no keystore)
+
+Push a tag and CI publishes the debug-signed APK to a GitHub Release:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+The `publish` job downloads the APK that the `build` job just produced (after the
+static check, calibration gate, unit tests, lint and the API 34 instrumented
+tests passed), renames it `CAT-TALK-AI-1.0.0-debug.apk`, and creates the release
+with install instructions. Users can sideload it; the Play Store will reject it,
+because debug signing is not a release identity.
+
+## Play Store bundle (needs a keystore)
 
 State at the time of writing:
 

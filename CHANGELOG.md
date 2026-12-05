@@ -98,3 +98,9 @@ First complete implementation.
 - A signed Play bundle is **not** produced yet: it needs a keystore, which is
   deliberately not in the repository. `docs/RELEASE.md` is the complete path from
   this commit to a signed `.aab` (local script, or CI with `ENABLE_RELEASE=true`).
+- A **Play Store** bundle is not produced yet: it needs a keystore, which is
+  deliberately not in the repository. `docs/RELEASE.md` is the complete path from
+  this commit to a signed `.aab` (local script, or CI with `ENABLE_RELEASE=true`).
+- An **installable** build is published automatically: pushing a `v*` tag makes CI
+  attach the debug-signed APK to a GitHub Release. It installs on any device; Play
+  will not accept it, because debug signing is not a release identity.
