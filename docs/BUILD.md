@@ -15,7 +15,7 @@ committed to the repository.
 |---|---|
 | JDK | 17 (Temurin recommended) |
 | Android SDK | Platform 34, Build-Tools 34.0.0 |
-| Gradle | 8.7 (via wrapper once generated) |
+| Gradle | 8.7 — use the committed wrapper (`./gradlew`), no install needed |
 | Android Studio | Ladybug (2024.2.1) or newer |
 | Python | 3.10+ (only for the repo tools) |
 
@@ -30,12 +30,13 @@ Copy `local.properties.example` as a starting point.
 ## First build
 
 ```bash
-# one-time: generate the wrapper JAR (not committed in this snapshot)
-gradle wrapper --gradle-version 8.7
-
+# The wrapper (script + gradle-wrapper.jar) is committed; no Gradle install needed.
 ./gradlew :app:assembleDebug
 # → app/build/outputs/apk/debug/app-debug.apk
 ```
+
+If the wrapper is ever missing, regenerate it once with a local Gradle:
+`gradle wrapper --gradle-version 8.7`.
 
 Android Studio: **File ▸ Open**, pick the repository root, wait for sync, press Run.
 
@@ -99,3 +100,46 @@ See [SIGNING.md](SIGNING.md) and `ci/build-release.sh`.
 lint and instrumented tests on an API 34 emulator, then uploads the debug APK as
 an artifact. The release job is manual (`workflow_dispatch`) and gated on
 `vars.ENABLE_RELEASE == 'true'` so forks never try to sign.
+
+## Shipping a signed release
+
+The wrapper, the signing config and the R8 rules are all in place, and CI proves
+the release build (unsigned) on every push — so the only missing input is your
+keystore.
+
+1. **Create the keystore once** (needs `keytool`, which ships with the JDK):
+
+   ```bash
+   mkdir -p ~/keystores
+   keytool -genkeypair -v -keystore ~/keystores/cattalk-upload.jks \
+     -alias cattalk-upload -keyalg RSA -keysize 4096 -validity 10000 \
+     -dname "CN=CAT TALK AI, O=Your Name, C=IN"
+   ```
+
+2. **Build the signed bundle:**
+
+   ```bash
+   export CATTALK_RELEASE_STORE_FILE=~/keystores/cattalk-upload.jks
+   export CATTALK_RELEASE_STORE_PASSWORD='...'
+   export CATTALK_RELEASE_KEY_ALIAS=cattalk-upload
+   export CATTALK_RELEASE_KEY_PASSWORD='...'
+   ./ci/build-release.sh
+   ```
+
+   Or put the same four names in a git-ignored `keystore.properties` and just run
+   the script. Output: `app/build/outputs/bundle/release/app-release.aab`
+   (Play) and `app/build/outputs/apk/release/app-release.apk` (testing).
+
+3. **Verify before uploading:**
+
+   ```bash
+   apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
+   ```
+
+4. **Upload** the `.aab` to the internal-testing track first. Details, the Play
+   checklist and key-recovery options are in `docs/SIGNING.md`.
+
+CI can build it instead: add `KEYSTORE_BASE64` (the `.jks` base64-encoded),
+`KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` as repository secrets, set
+the repository variable `ENABLE_RELEASE=true`, then run the "Signed release
+bundle (optional)" workflow manually.
