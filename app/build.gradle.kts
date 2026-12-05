@@ -18,10 +18,16 @@ plugins {
 fun secret(name: String, default: String = ""): String {
     val fromEnv = System.getenv(name)
     if (!fromEnv.isNullOrBlank()) return fromEnv
-    val props = Properties()
-    val local = rootProject.file("local.properties")
-    if (local.exists()) local.inputStream().use { props.load(it) }
-    return (props.getProperty(name) ?: project.findProperty(name)?.toString() ?: default)
+    // Signing lives in keystore.properties, everything else may sit in
+    // local.properties (both git-ignored). docs/SIGNING.md documents both.
+    for (fileName in listOf("keystore.properties", "local.properties")) {
+        val file = rootProject.file(fileName)
+        if (!file.exists()) continue
+        val props = Properties()
+        file.inputStream().use { props.load(it) }
+        props.getProperty(name)?.takeIf { it.isNotBlank() }?.let { return it }
+    }
+    return project.findProperty(name)?.toString() ?: default
 }
 
 android {

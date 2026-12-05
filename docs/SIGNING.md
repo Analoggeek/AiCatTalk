@@ -1,5 +1,19 @@
 # Signing and Play Store release
 
+> **Starting from nothing?** Three commands and you have a signed bundle:
+>
+> ```bash
+> mkdir -p ~/keystores
+> keytool -genkeypair -v -keystore ~/keystores/cattalk-upload.jks \
+>   -alias cattalk-upload -keyalg RSA -keysize 4096 -validity 10000 \
+>   -dname "CN=CAT TALK AI, O=Your Name, C=IN"
+> ```
+>
+> `keytool` prompts for the store and key passwords (press Enter twice to use one
+> password). Then export the four variables from section 2 and run
+> `./ci/build-release.sh`. `keytool` ships with the JDK — if it is missing, a
+> `JDK 17` install is what you need, not another tool.
+
 ## 1. Create an upload keystore (once, keep it forever)
 
 ```bash
@@ -33,17 +47,24 @@ export CATTALK_RELEASE_KEY_PASSWORD=...
 ./ci/build-release.sh
 ```
 
-Option B — `keystore.properties` in the repo root (git-ignored):
+Option B — `keystore.properties` in the repo root (git-ignored). Use the same
+names as the environment variables, so the two paths are interchangeable:
 
 ```properties
-storeFile=/abs/path/cattalk-upload.jks
-storePassword=...
-keyAlias=cattalk-upload
-keyPassword=...
+CATTALK_RELEASE_STORE_FILE=/abs/path/cattalk-upload.jks
+CATTALK_RELEASE_STORE_PASSWORD=...
+CATTALK_RELEASE_KEY_ALIAS=cattalk-upload
+CATTALK_RELEASE_KEY_PASSWORD=...
 ```
 
-The `signingConfigs.release` block in `app/build.gradle.kts` reads these and is a
-no-op when they are absent, so debug builds work without any signing setup.
+`app/build.gradle.kts` reads `keystore.properties`, then `local.properties`, then
+the Gradle property of the same name, and only enables
+`signingConfigs.release` when the store file exists — so debug builds work with
+no signing setup at all. Confirm the file is ignored before you write it:
+
+```bash
+git check-ignore -v keystore.properties   # must print a .gitignore match
+```
 
 ## 3. Build
 
@@ -78,7 +99,22 @@ bundletool build-apks --bundle=app-release.aab --output=cattalk.apks \
 `versionCode` / `versionName` live in `app/build.gradle.kts`. Increment
 `versionCode` for **every** upload, including internal tracks.
 
-## 6. Key rotation
+## 6. If the keystore is lost
+
+- **Upload key lost, Play App Signing enabled** (the default for new apps):
+  Google holds the app-signing key, so you request an upload-key reset in Play
+  Console → Setup → App signing. Users keep updating normally.
+- **Upload key lost, Play App Signing disabled:** you cannot update the listing
+  under the same package. This is the one mistake with no recovery, which is why
+  section 1 says back the file up twice.
+- **App-signing key lost with Play App Signing enabled:** Google can reset it,
+  but every user must reinstall.
+
+Back up the `.jks` to at least two places (a password manager attachment plus
+offline media) and record the SHA-256 fingerprint from
+`keytool -list -v -keystore ... -storepass ...` next to it.
+
+## 7. Key rotation
 
 With Play App Signing you can request an upload-key reset without losing installs.
 Without it, a new key means a new package listing. Document whichever model you
