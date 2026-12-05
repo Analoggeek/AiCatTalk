@@ -82,6 +82,20 @@ jobs:
           fi
           python3 tools/ci_errors.py /tmp/build.log || true
 
+      - name: Verify the release build (R8 + resource shrinking)
+        # Signing is irrelevant to whether R8 succeeds, so exercise the release
+        # build on every push instead of letting the first keystore run discover
+        # a shrinking problem. Produces an unsigned bundle, never uploaded.
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon :app:assembleRelease :app:bundleRelease \
+            --stacktrace 2>&1 | tee -a /tmp/build.log
+
+      - name: Report release-build problems
+        if: failure()
+        run: python3 tools/ci_errors.py /tmp/build.log || true
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
