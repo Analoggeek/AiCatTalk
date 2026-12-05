@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backup is disabled app-wide (allowBackup=false); rules kept explicit for store review. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="cattalk_secure.xml" />
+    <exclude domain="file" path="recordings/" />
+</full-backup-content>

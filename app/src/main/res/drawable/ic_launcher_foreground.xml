@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Original cat glyph: ears + head + eyes + whiskers, drawn for Cat Talk AI. -->
+    <path
+        android:fillColor="#F6F3FF"
+        android:pathData="M34,46 L38,32 L50,42 Z" />
+    <path
+        android:fillColor="#F6F3FF"
+        android:pathData="M74,46 L70,32 L58,42 Z" />
+    <path
+        android:fillColor="#F6F3FF"
+        android:pathData="M54,40 m-22,0 a22,22 0 1,0 44,0 a22,22 0 1,0 -44,0" />
+    <path
+        android:fillColor="#2B1B4D"
+        android:pathData="M45,41 m-3.2,0 a3.2,3.2 0 1,0 6.4,0 a3.2,3.2 0 1,0 -6.4,0" />
+    <path
+        android:fillColor="#2B1B4D"
+        android:pathData="M63,41 m-3.2,0 a3.2,3.2 0 1,0 6.4,0 a3.2,3.2 0 1,0 -6.4,0" />
+    <path
+        android:fillColor="#F472B6"
+        android:pathData="M54,47 L57,50 L51,50 Z" />
+    <path
+        android:strokeColor="#F6F3FF"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:pathData="M32,47 L22,45 M32,50 L22,52 M76,47 L86,45 M76,50 L86,52" />
+</vector>

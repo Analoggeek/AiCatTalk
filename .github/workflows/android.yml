@@ -1,0 +1,218 @@
+name: Android CI
+
+on:
+  push:
+    branches: [ main, 'arena/**' ]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build, lint & unit test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Verify Gradle wrapper is present
+        # A missing gradlew makes every later step fail with exit 127 ("command not
+        # found"), which reads like a code error and wastes a full run.
+        run: |
+          test -x ./gradlew || { echo "gradlew missing or not executable"; exit 1; }
+          test -f gradle/wrapper/gradle-wrapper.jar || { echo "gradle-wrapper.jar missing"; exit 1; }
+          ./gradlew --version
+
+      - name: Static sanity check (fast, no SDK needed)
+        run: python3 tools/static_check.py
+
+      - name: Calibration gate (classifier vs 19 labelled clips)
+        run: python3 tools/calibrate_classifier.py
+
+      - name: Unit tests (JVM)
+        # Tee the log so failures can be turned into annotations we can read
+        # without downloading the raw (often large) build log.
+        # pipefail: without it the pipeline status is tee's, so a failing build
+        # reports success and CI goes green while producing nothing.
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon testDebugUnitTest --stacktrace 2>&1 | tee /tmp/build.log
+
+      - name: Report build problems
+        if: failure()
+        run: python3 tools/ci_errors.py /tmp/build.log || true
+
+      - name: Assemble debug APK
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon :app:assembleDebug --stacktrace 2>&1 | tee -a /tmp/build.log
+
+      - name: Report build problems
+        if: failure()
+        run: python3 tools/ci_errors.py /tmp/build.log || true
+
+      - name: Lint
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon :app:lintDebug --stacktrace 2>&1 | tee -a /tmp/build.log
+
+      - name: Report lint problems
+        if: failure()
+        run: |
+          # Lint reports are the authoritative list; the log is a fallback.
+          if [ -f app/build/reports/lint-results-debug.txt ]; then
+            grep -E "Error:|error:" app/build/reports/lint-results-debug.txt | head -40 \
+              | sed 's/^/::error::/' || true
+          fi
+          python3 tools/ci_errors.py /tmp/build.log || true
+
+      - name: Verify the release build (R8 + resource shrinking)
+        # Signing is irrelevant to whether R8 succeeds, so exercise the release
+        # build on every push instead of letting the first keystore run discover
+        # a shrinking problem. Produces an unsigned bundle, never uploaded.
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon :app:assembleRelease :app:bundleRelease \
+            --stacktrace 2>&1 | tee -a /tmp/build.log
+
+      - name: Report release-build problems
+        if: failure()
+        run: python3 tools/ci_errors.py /tmp/build.log || true
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: cattalk-debug-apk
+          # AGP's output path can vary by plugin version; match any debug APK.
+          path: '**/build/outputs/apk/debug/*.apk'
+          if-no-files-found: error
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports
+          # XML carries the assertion text; HTML is for humans.
+          path: |
+            **/build/test-results/**
+            **/build/reports/tests/**
+          if-no-files-found: ignore
+          retention-days: 7
+
+  instrumented:
+    name: Instrumented tests (API 34 emulator)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v3
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run connected tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          # -no-window keeps it fast; audio is stubbed on emulators, so the
+          # hardware-dependent assertions are written to tolerate that.
+          script: |
+            set -o pipefail
+            ./gradlew --no-daemon connectedDebugAndroidTest --stacktrace 2>&1 | tee /tmp/androidtest.log
+
+      - name: Report instrumented test problems
+        if: failure()
+        run: python3 tools/ci_errors.py /tmp/androidtest.log || true
+
+      - name: Upload instrumented test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: instrumented-test-reports
+          path: '**/build/reports/androidTests/**'
+          if-no-files-found: ignore
+
+  release:
+    name: Signed release bundle (optional)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' && vars.ENABLE_RELEASE == 'true'
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v3
+      - name: Verify Gradle wrapper is present
+        run: |
+          test -x ./gradlew || { echo "gradlew missing"; exit 1; }
+          test -f gradle/wrapper/gradle-wrapper.jar || { echo "gradle-wrapper.jar missing"; exit 1; }
+      - name: Decode keystore
+        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > release.jks
+      - name: Build signed release
+        # Same gates as ci/build-release.sh: a release must never bypass the
+        # static check or the tests, even when it is built by CI.
+        env:
+          CATTALK_RELEASE_STORE_FILE: release.jks
+          CATTALK_RELEASE_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          CATTALK_RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          CATTALK_RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 tools/static_check.py
+          ./gradlew --no-daemon testReleaseUnitTest --stacktrace 2>&1 | tee /tmp/release.log
+          ./gradlew --no-daemon bundleRelease assembleRelease --stacktrace 2>&1 | tee -a /tmp/release.log
+
+      - name: Verify the artifacts are actually signed
+        # Fail loudly instead of uploading an unsigned bundle that Play rejects.
+        run: |
+          set -euo pipefail
+          aab=$(ls app/build/outputs/bundle/release/*.aab)
+          apk=$(ls app/build/outputs/apk/release/*.apk)
+          echo "aab=$aab apk=$apk"
+          # An unsigned release APK has no META-INF/*.RSA; a signed one always does.
+          unzip -l "$apk" | grep -qE 'META-INF/.*\.(RSA|DSA|EC)' \
+            || { echo "::error::release APK has no signature block"; exit 1; }
+          unzip -l "$aab" | grep -q 'base/manifest/' \
+            || { echo "::error::bundle is malformed"; exit 1; }
+          ls -lh "$aab" "$apk"
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cattalk-release
+          path: |
+            app/build/outputs/bundle/release/*.aab
+            app/build/outputs/apk/release/*.apk
+          retention-days: 30
+
+      - name: Report release problems
+        if: failure()
+        run: python3 tools/ci_errors.py /tmp/release.log || true

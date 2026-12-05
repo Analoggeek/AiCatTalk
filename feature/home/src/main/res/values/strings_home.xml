@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Interpretations are guesses from acoustics, never claims about health. Both
+         sentences are shown together at the bottom of the Home screen. -->
+    <string name="disclaimer_interpretation">These are possible interpretations from sound patterns, not a translation. Cats do not speak a fixed language.</string>
+    <string name="disclaimer_medical">Cat Talk AI cannot diagnose health problems. If a sound worries you, consult a veterinarian.</string>
+</resources>

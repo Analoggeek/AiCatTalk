@@ -1,0 +1,16 @@
+# Copy to local.properties (git-ignored) and fill in. NEVER commit real values.
+sdk.dir=/path/to/Android/sdk
+
+# Optional cloud AI configuration. If left empty the app runs in offline/hybrid
+# mode and the settings screen can be used to enter credentials at runtime
+# (stored encrypted with the Android Keystore).
+# Any OpenAI-compatible /chat/completions endpoint works.
+CATTALK_AI_BASE_URL=https://api.openai.com/v1/
+CATTALK_AI_MODEL=gpt-4o-mini
+CATTALK_AI_KEY=
+
+# Release signing (see docs/SIGNING.md)
+CATTALK_RELEASE_STORE_FILE=
+CATTALK_RELEASE_STORE_PASSWORD=
+CATTALK_RELEASE_KEY_ALIAS=
+CATTALK_RELEASE_KEY_PASSWORD=

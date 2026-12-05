@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sound_search_hint">Search meows, purrs, chirps...</string>
+    <string name="sound_premium_title">Premium category</string>
+    <string name="sound_premium_body">The free plan includes the first three categories. Unlock all sounds and packs with Premium.</string>
+    <string name="sound_see_premium">See Premium</string>
+</resources>
