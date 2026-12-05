@@ -70,7 +70,10 @@ run is green and produced a 31 MB `cattalk-debug-apk`.
 
 Pushing a `v*` tag publishes that APK as a GitHub Release, so there is an
 installable build without needing a signing key. A Play Store bundle does need
-one — see [`docs/RELEASE.md`](docs/RELEASE.md). See [`docs/BUILD.md`](docs/BUILD.md) and
+one — see [`docs/RELEASE.md`](docs/RELEASE.md).
+
+**[Download CAT TALK AI 1.0.0](https://github.com/Analoggeek/AiCatTalk/releases/tag/v1.0.0)**
+(debug-signed, sideload only). See [`docs/BUILD.md`](docs/BUILD.md) and
 [`docs/SIGNING.md`](docs/SIGNING.md).
 
 ## Documentation

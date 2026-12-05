@@ -16,7 +16,13 @@ needs a key:
 
 ## Installable release (no keystore)
 
-Push a tag and CI publishes the debug-signed APK to a GitHub Release:
+**Shipped:** [`v1.0.0`](https://github.com/Analoggeek/AiCatTalk/releases/tag/v1.0.0)
+holds `CAT-TALK-AI-1.0.0-debug.apk` (40.5 MB), built by run
+[47487759668](https://github.com/Analoggeek/AiCatTalk/actions/runs/47487759668)
+after every gate passed.
+
+For the next version, push a tag and CI publishes the debug-signed APK to a
+GitHub Release:
 
 ```bash
 git tag v1.0.0
