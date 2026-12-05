@@ -95,7 +95,6 @@ First complete implementation.
   was not exercised there.
 - No trained model is bundled. With an empty model directory the app runs the
   explainable heuristic and says so on screen.
-- A signed Play bundle is **not** produced yet: it needs a keystore. Either run
-  `ci/build-release.sh` with the four `CATTALK_RELEASE_*` variables, or set the
-  `KEYSTORE_BASE64`/`KEYSTORE_PASSWORD`/`KEY_ALIAS`/`KEY_PASSWORD` secrets plus
-  `ENABLE_RELEASE=true` and dispatch the "Signed release bundle" workflow.
+- A signed Play bundle is **not** produced yet: it needs a keystore, which is
+  deliberately not in the repository. `docs/RELEASE.md` is the complete path from
+  this commit to a signed `.aab` (local script, or CI with `ENABLE_RELEASE=true`).

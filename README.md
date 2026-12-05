@@ -79,6 +79,7 @@ run is green and produced a 31 MB `cattalk-debug-apk`. See [`docs/BUILD.md`](doc
 | [docs/TESTING.md](docs/TESTING.md) | test strategy and how to run everything |
 | [docs/PRIVACY.md](docs/PRIVACY.md) | what is captured, stored, and sent |
 | [docs/BUILD.md](docs/BUILD.md) | environment setup, variants, troubleshooting |
+| [docs/RELEASE.md](docs/RELEASE.md) | the five-minute path from this commit to a signed bundle |
 | [docs/SIGNING.md](docs/SIGNING.md) | keystore creation, signing, Play upload |
 
 ## Repository layout
