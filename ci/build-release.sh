@@ -11,6 +11,17 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# Accept the same keystore.properties file that app/build.gradle.kts reads, so
+# the two documented routes (env vars, properties file) behave identically here.
+if [ -f keystore.properties ]; then
+  while IFS='=' read -r key value; do
+    case "$key" in
+      \#*|"") continue ;;
+      CATTALK_RELEASE_*) [ -z "${!key:-}" ] && export "$key=$value" ;;
+    esac
+  done < keystore.properties
+fi
+
 for var in CATTALK_RELEASE_STORE_FILE CATTALK_RELEASE_STORE_PASSWORD CATTALK_RELEASE_KEY_ALIAS CATTALK_RELEASE_KEY_PASSWORD; do
   if [ -z "${!var:-}" ]; then
     echo "ERROR: $var is not set" >&2
